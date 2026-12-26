@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Impide cualquier conexión externa -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
-<meta name="description" content="Calcula cuánto dinero recibirás al terminar un depósito bancario a plazo fijo.">
+<meta name="description" content="Calcula cuánto dinero recibirás con un depósito a plazo fijo o una cuenta remunerada.">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Depósitos">
-<title>Calculadora de depósitos</title>
+<title>Calculadora de depósitos y cuentas</title>
 <style>
 :root {
   color-scheme: light;
@@ -84,6 +84,9 @@ p { margin: 0; }
 .error { color: var(--error); font-weight: bold; margin-top: .25rem; }
 .ayuda { color: var(--suave); font-size: 1rem; margin-top: .25rem; }
 #campo-interes .rapidos { margin: 0 0 .5rem; }
+#campo-modo .rapidos { margin: 0; }
+#campo-modo button { flex: 1 1 auto; }
+#campo-modo p:first-child { font-weight: bold; margin-bottom: .25rem; }
 .rapidos { display: flex; gap: .5rem; margin-top: .5rem; }
 .rapidos button, .borrar {
   flex: 1; min-width: 0; min-height: 3rem; padding: 0 .25rem; border: 2px solid var(--borde); border-radius: .75rem;
@@ -123,14 +126,14 @@ footer { height: 2rem; }
 </style>
 </head>
 <body>
-<h1>Calculadora de depósitos bancarios</h1>
+<h1>Calculadora de depósitos y cuentas</h1>
 
 <section class="resultado" aria-label="Resultado">
   <div>
     <p class="titular"><span id="frase"></span></p>
     <p class="total" id="total"></p>
     <div id="desglose">
-      <p class="fila"><span><i class="muestra m-depositado"></i>Dinero que depositas</span> <b id="depositado"></b></p>
+      <p class="fila"><span><i class="muestra m-depositado"></i>Tu dinero</span> <b id="depositado"></b></p>
       <p class="fila"><span><i class="muestra m-intereses"></i>Intereses ganados</span> <b id="intereses"></b></p>
       <p class="fila tasas"><span>TIN <b id="tin"></b></span> <span>TAE <b id="tae"></b></span></p>
     </div>
@@ -141,7 +144,7 @@ footer { height: 2rem; }
 <main>
   <form id="datos" autocomplete="off" novalidate></form>
 
-  <p class="aviso"><b>No incluye impuestos, comisiones ni inflación.</b> Supone que cobras todos los intereses al final. Si sacas el dinero antes de tiempo, el banco puede cobrarte una penalización. El interés lo pones tú: míralo en la oferta de tu banco.</p>
+  <p class="aviso"><b>No incluye impuestos, comisiones ni inflación.</b> <span id="supuesto"></span> El interés lo pones tú: míralo en la oferta de tu banco.</p>
 
   <section class="panel" id="panel">
     <h2>Cómo crecen tus intereses</h2>
@@ -149,7 +152,7 @@ footer { height: 2rem; }
       <p class="fila"><b id="d-mes"></b> <span><i class="muestra m-intereses"></i><b id="d-intereses"></b></span></p>
     </div>
     <div class="grafico" id="grafico" tabindex="0" role="slider" aria-label="Mes del gráfico" aria-valuemin="1"></div>
-    <p class="pista">Toca una barra para ver ese mes. Los intereses se van sumando, pero los cobras al final.</p>
+    <p class="pista">Toca una barra para ver ese mes. <span id="pista"></span></p>
     <details>
       <summary>Ver tabla por meses</summary>
       <div class="desliza"><table>
@@ -166,15 +169,34 @@ footer { height: 2rem; }
 const $ = id => document.getElementById(id);
 
 /* ---------- Cálculo ---------- */
-// Depósito a plazo fijo: interés simple con el TIN, cobrado todo al final del plazo y sin comisiones.
-// La TAE es el interés compuesto anual que da el mismo resultado en el mismo plazo.
-const aTae = (tin, meses) => ((1 + tin / 100 * meses / 12) ** (12 / meses) - 1) * 100;
-const aTin = (tae, meses) => ((1 + tae / 100) ** (meses / 12) - 1) * 12 / meses * 100;
-function calcular(capital, tin, meses) {
+// Depósito: interés simple con el TIN, cobrado todo al final del plazo.
+// Cuenta remunerada: interés compuesto, con TIN / 12 cada mes que se suma al saldo.
+// La TAE es el interés compuesto anual que da el mismo resultado en el mismo plazo, sin comisiones.
+const MODOS = {
+  deposito: {
+    boton: 'Depósito', frase: 'recibirás',
+    ayuda: 'Cobras todos los intereses al final del plazo.',
+    supuesto: 'Supone que cobras todos los intereses al final. Si sacas el dinero antes de tiempo, el banco puede cobrarte una penalización.',
+    pista: 'Los intereses se van sumando, pero los cobras al final.',
+    crece: (tin, m) => tin / 100 * m / 12,
+    aTae: (tin, meses) => ((1 + tin / 100 * meses / 12) ** (12 / meses) - 1) * 100,
+    aTin: (tae, meses) => ((1 + tae / 100) ** (meses / 12) - 1) * 12 / meses * 100,
+  },
+  cuenta: {
+    boton: 'Cuenta remunerada', frase: 'tendrás',
+    ayuda: 'Interés compuesto: los intereses se suman a tu dinero cada mes y también generan intereses.',
+    supuesto: 'Supone que cobras intereses cada mes, no los sacas y el interés no cambia. Algunas cuentas solo pagan hasta un límite de dinero o durante unos meses.',
+    pista: 'Cada mes ganas un poco más que el anterior.',
+    crece: (tin, m) => (1 + tin / 1200) ** m - 1,
+    aTae: tin => ((1 + tin / 1200) ** 12 - 1) * 100,
+    aTin: tae => ((1 + tae / 100) ** (1 / 12) - 1) * 1200,
+  },
+};
+function calcular(capital, tin, meses, modo) {
   const cada = meses <= 24 ? 1 : meses <= 60 ? 3 : 6; // Meses por barra, para que quepan en el móvil
   const filas = [];
   for (let mes = cada; mes < meses + cada; mes += cada) {
-    const m = Math.min(mes, meses), intereses = centimos(capital * tin / 100 * m / 12);
+    const m = Math.min(mes, meses), intereses = centimos(capital * MODOS[modo].crece(tin, m));
     filas.push({ mes: m, intereses, total: centimos(capital + intereses) });
   }
   return filas;
@@ -186,7 +208,7 @@ const centimos = n => Math.round(Number((n * 100).toPrecision(14))) / 100;
 // Todo empieza vacío: no se propone ningún interés.
 const CAMPOS = [
   { id: 'capital', nombre: 'Dinero que depositas', unidad: '€',     ejemplo: 10000, paso: 1000, min: 0, max: 1e8, dec: 2 },
-  { id: 'interes', nombre: 'Interés anual',        unidad: '%',     ejemplo: 2.5,   paso: 0.1,  min: 0, max: 100, dec: 3, tipos: true },
+  { id: 'interes', nombre: 'Interés anual',        unidad: '%',     ejemplo: 2.5,   paso: 0.1,  min: 0, max: 50,  dec: 3, tipos: true },
   { id: 'meses',   nombre: 'Plazo en meses',       unidad: 'meses', ejemplo: 12,    paso: 1,    min: 1, max: 120, dec: 0,
     rapidos: [3, 6, 12, 24] },
 ];
@@ -216,7 +238,13 @@ function leer(texto, c) {
   return { n };
 }
 
-$('datos').innerHTML = CAMPOS.map(c => `
+$('datos').innerHTML = `
+  <div class="campo" id="campo-modo">
+    <p id="t-modo">¿Qué quieres calcular?</p>
+    <div class="rapidos" role="group" aria-labelledby="t-modo">${Object.entries(MODOS).map(([id, m]) =>
+      `<button type="button" data-modo="${id}">${m.boton}</button>`).join('')}</div>
+    <p class="ayuda" id="ayuda-modo"></p>
+  </div>` + CAMPOS.map(c => `
   <div class="campo" id="campo-${c.id}">
     <label for="${c.id}">${c.nombre}</label>
     ${c.tipos ? `<div class="rapidos" role="group" aria-label="Qué interés te ha dado el banco">
@@ -233,7 +261,7 @@ $('datos').innerHTML = CAMPOS.map(c => `
   </div>`).join('') + '<button type="button" class="borrar" id="borrar">Borrar todo</button>';
 
 /* ---------- Pantalla ---------- */
-let filas = [], elegido = Infinity, temporizador, tipo = 'TIN';
+let filas = [], elegido = Infinity, temporizador, tipo = 'TIN', modo = 'deposito';
 const AYUDA = {
   TIN: 'TIN: el interés que se aplica a tu dinero.',
   TAE: 'TAE: sirve para comparar ofertas de distintos bancos.',
@@ -260,17 +288,22 @@ function actualizar() {
     }
   }
 
+  const M = MODOS[modo];
+  $('ayuda-modo').textContent = M.ayuda;
+  $('supuesto').textContent = M.supuesto;
+  $('pista').textContent = M.pista;
+  for (const b of document.querySelectorAll('button[data-modo]')) b.setAttribute('aria-pressed', b.dataset.modo === modo);
   $('ayuda').textContent = AYUDA[tipo];
   for (const b of document.querySelectorAll('button[data-tipo]')) b.setAttribute('aria-pressed', b.dataset.tipo === tipo);
 
   const valido = !fallos.length && !faltan.length;
-  const tin = valido && tipo === 'TAE' ? aTin(v.interes, v.meses) : v.interes;
-  const tae = valido && tipo === 'TIN' ? aTae(v.interes, v.meses) : v.interes;
-  filas = valido ? calcular(v.capital, tin, v.meses) : [];
+  const tin = valido && tipo === 'TAE' ? M.aTin(v.interes, v.meses) : v.interes;
+  const tae = valido && tipo === 'TIN' ? M.aTae(v.interes, v.meses) : v.interes;
+  filas = valido ? calcular(v.capital, tin, v.meses, modo) : [];
   const fin = filas[filas.length - 1];
   $('panel').hidden = !valido;
   if (valido) {
-    $('frase').textContent = `En ${v.meses} ${v.meses === 1 ? 'mes' : 'meses'} recibirás`;
+    $('frase').textContent = `En ${v.meses} ${v.meses === 1 ? 'mes' : 'meses'} ${M.frase}`;
     $('tabla').innerHTML = filas.map(f => `<tr><th scope="row">${f.mes}</th><td>${euros(f.intereses)}</td><td>${euros(f.total)}</td></tr>`).join('');
     dibujar();
   } else if (fallos.length) {
@@ -360,8 +393,14 @@ $('datos').addEventListener('click', e => {
     for (const c of CAMPOS) $(c.id).value = '';
     elegido = Infinity;
     tipo = 'TIN';
+    modo = 'deposito';
     actualizar();
     scrollTo(0, 0);
+    return;
+  }
+  if (b.dataset.modo) {
+    modo = b.dataset.modo;
+    actualizar();
     return;
   }
   if (b.dataset.tipo) {
