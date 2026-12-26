@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Impide cualquier conexión externa -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="description" content="Calcula cuánto puedes ahorrar con un capital inicial y una aportación mensual.">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
+<title>Calculadora de ahorro</title>
+<style>
+:root {
+  color-scheme: light;
+  --fondo: #f3f4f6; --panel: #fff; --texto: #191919; --suave: #55585e;
+  --borde: #85898f; --rejilla: #e2e4e8; --boton: #e3edf9; --boton-texto: #124a8c;
+  --foco: #1b64be; --error: #b3261e; --aportado: #2a78d6; --intereses: #eb6834;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fondo: #101011; --panel: #1a1a19; --texto: #f1f1f1; --suave: #b4b6ba;
+    --borde: #7d8187; --rejilla: #343537; --boton: #1f3552; --boton-texto: #cce3fd;
+    --foco: #84b9f3; --error: #ffb4ab; --aportado: #3987e5; --intereses: #d95926;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 12rem; }
+body {
+  margin: 0; background: var(--fondo); color: var(--texto);
+  font: 1.125rem/1.4 Arial, Helvetica, sans-serif;
+}
+main, .resultado > div { max-width: 34rem; margin: 0 auto; padding: 0 1rem; }
+h1 { font-size: 1.125rem; margin: 0; padding: .75rem 1rem .25rem; text-align: center; background: var(--panel); }
+h2 { font-size: 1.25rem; margin: 0 0 .5rem; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Resultado, siempre arriba */
+.resultado {
+  position: sticky; top: 0; z-index: 2; background: var(--panel);
+  padding: .375rem 0 .75rem; box-shadow: 0 2px 8px rgb(0 0 0 / .18);
+}
+.titular { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .125rem .5rem; }
+.etiqueta { font-size: 1rem; font-weight: bold; padding: 0 .5rem; border: 1px solid var(--borde); border-radius: 1rem; }
+.total {
+  text-align: center; font-weight: bold; line-height: 1.2; white-space: nowrap;
+  font-size: min(2.875rem, calc((100vw - 2rem) / (var(--largo, 11) * .58)));
+}
+.fila { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .75rem; }
+.fila > :last-child { margin-left: auto; white-space: nowrap; }
+.muestra { display: inline-block; width: .8em; height: .8em; border-radius: 3px; margin-right: .45em; }
+.m-aportado { background: var(--aportado); }
+.m-intereses { background: var(--intereses); }
+
+/* Datos */
+.campo { margin-top: 1rem; }
+.campo label { display: block; font-weight: bold; margin-bottom: .25rem; }
+.control { display: flex; gap: .5rem; }
+.control button {
+  flex: 0 0 3.5rem; height: 3.5rem; padding: 0; border: 0; border-radius: .75rem;
+  background: var(--boton); color: var(--boton-texto);
+  font: bold 2rem/1 Arial, Helvetica, sans-serif; touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+.control button:active { filter: brightness(.88); }
+.control button[aria-disabled="true"] { opacity: .45; }
+.caja {
+  flex: 1; min-width: 0; display: flex; align-items: center; height: 3.5rem;
+  border: 2px solid var(--borde); border-radius: .75rem; background: var(--panel); padding: 0 .5rem;
+}
+.caja input {
+  flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit;
+  font: bold 1.5rem Arial, Helvetica, sans-serif; text-align: center; outline: 0;
+}
+@media (max-width: 420px) { .caja input.larga { font-size: 1rem; } }
+.caja span { color: var(--suave); }
+.caja:focus-within { border-color: var(--foco); box-shadow: 0 0 0 2px var(--foco); }
+.mal .caja { border-color: var(--error); }
+.error { color: var(--error); font-weight: bold; margin-top: .25rem; }
+button:focus-visible, summary:focus-visible, .grafico:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+
+.aviso { margin-top: 1.25rem; padding: .75rem 1rem; border-left: 5px solid var(--borde); background: var(--panel); }
+
+/* Gráfico */
+.panel { margin-top: 1.25rem; padding: 1rem; background: var(--panel); border-radius: .75rem; }
+.detalle { margin-bottom: .5rem; }
+.pista { color: var(--suave); font-size: 1rem; }
+.grafico { touch-action: pan-y; cursor: pointer; }
+.grafico svg { display: block; width: 100%; height: 220px; overflow: visible; }
+.grafico text { font: 14px Arial, Helvetica, sans-serif; fill: var(--suave); }
+.rejilla { stroke: var(--rejilla); }
+.b-aportado { fill: var(--aportado); }
+.b-intereses { fill: var(--intereses); }
+.barra { opacity: .5; }
+.barra.activa { opacity: 1; }
+summary { min-height: 3rem; padding: .75rem 0; font-weight: bold; color: var(--boton-texto); cursor: pointer; }
+.desliza { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .5rem .25rem; text-align: right; border-top: 1px solid var(--rejilla); white-space: nowrap; }
+th:first-child { text-align: left; }
+footer { height: 2rem; }
+
+/* Móvil en horizontal: resultado en una sola franja */
+@media (max-height: 480px) and (min-width: 540px) {
+  .resultado > div { max-width: 60rem; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 1.25rem; }
+  .total { font-size: min(1.75rem, calc(45vw / (var(--largo, 11) * .58))); }
+  .resultado { padding: .375rem 0; }
+  html { scroll-padding-top: 8rem; }
+}
+</style>
+</head>
+<body>
+<h1>Calculadora de ahorro</h1>
+
+<section class="resultado" aria-label="Resultado">
+  <div>
+    <p class="titular"><span id="frase"></span> <span class="etiqueta" id="ejemplo">Ejemplo</span></p>
+    <p class="total" id="total"></p>
+    <div id="desglose">
+      <p class="fila"><span><i class="muestra m-aportado"></i>Total aportado</span> <b id="aportado"></b></p>
+      <p class="fila"><span><i class="muestra m-intereses"></i>Intereses ganados</span> <b id="intereses"></b></p>
+    </div>
+  </div>
+</section>
+<p class="oculto" role="status" id="lector"></p>
+
+<main>
+  <form id="datos" autocomplete="off" novalidate></form>
+
+  <p class="aviso"><b>No incluye impuestos, comisiones ni inflación.</b> El interés lo eliges tú: no es una previsión ni una garantía.</p>
+
+  <section class="panel" id="panel">
+    <h2>Tu ahorro año a año</h2>
+    <div class="detalle">
+      <p class="fila"><b id="d-ano"></b> <b id="d-total"></b></p>
+      <p class="fila"><span><i class="muestra m-aportado"></i>Aportado</span> <span id="d-aportado"></span></p>
+      <p class="fila"><span><i class="muestra m-intereses"></i>Intereses</span> <span id="d-intereses"></span></p>
+    </div>
+    <div class="grafico" id="grafico" tabindex="0" role="slider" aria-label="Año del gráfico" aria-valuemin="1"></div>
+    <p class="pista">Toca una barra para ver ese año.</p>
+    <details>
+      <summary>Ver tabla por años</summary>
+      <div class="desliza"><table>
+        <thead><tr><th scope="col">Año</th><th scope="col">Aportado</th><th scope="col">Intereses</th><th scope="col">Total</th></tr></thead>
+        <tbody id="tabla"></tbody>
+      </table></div>
+    </details>
+  </section>
+</main>
+<footer></footer>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ---------- Cálculo ---------- */
+// Interés anual / 12, con la aportación al final de cada mes. Sin redondeos intermedios.
+function calcular(capital, mensual, interes, anos) {
+  const r = interes / 100 / 12, filas = [];
+  let saldo = capital;
+  for (let mes = 1; mes <= anos * 12; mes++) {
+    saldo = saldo * (1 + r) + mensual;
+    if (mes % 12 === 0) {
+      const total = centimos(saldo), aportado = centimos(capital + mensual * mes);
+      filas.push({ ano: mes / 12, total, aportado, intereses: centimos(total - aportado) });
+    }
+  }
+  return filas;
+}
+const centimos = n => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/* ---------- Datos ---------- */
+// Valores iniciales: solo un ejemplo, no una rentabilidad prevista.
+const CAMPOS = [
+  { id: 'capital', nombre: 'Capital inicial',    unidad: '€',    valor: 10000, paso: 1000, min: 0, max: 1e8, dec: 2 },
+  { id: 'mensual', nombre: 'Aportación mensual', unidad: '€',    valor: 200,   paso: 50,   min: 0, max: 1e6, dec: 2 },
+  { id: 'interes', nombre: 'Interés anual',      unidad: '%',    valor: 5,     paso: 0.5,  min: 0, max: 100, dec: 3 },
+  { id: 'anos',    nombre: 'Años',               unidad: 'años', valor: 10,    paso: 1,    min: 1, max: 50,  dec: 0 },
+];
+const MAX_TOTAL = 1e12; // Por encima, los céntimos dejan de ser fiables.
+
+const formato = (n, max = 2, min = 0) =>
+  n.toLocaleString('es-ES', { useGrouping: 'always', minimumFractionDigits: min, maximumFractionDigits: max });
+const euros = n => formato(n, 2, 2) + '\u00a0€';
+
+// Lee cifras en formato español. Devuelve { n } o { error }.
+function leer(texto, c) {
+  let t = texto.replace(/[\s€%]/g, '');
+  if (!t) return { error: 'Escribe una cifra.' };
+  if (/^[-−–]/.test(t)) return { error: 'No puede ser negativo.' };
+  const esMiles = /^[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(t) && c.id !== 'interes';
+  if (esMiles) t = t.replace(/\./g, '');
+  // Un solo punto que no separa miles se lee como decimal: hay teclados sin coma.
+  if (!/^(\d+([.,]\d*)?|[.,]\d+)$/.test(t) || (c.dec === 2 && /\.\d{3}/.test(t)))
+    return { error: 'Cifra no válida. Ejemplo: ' + formato(c.valor, c.dec) };
+  t = t.replace(',', '.');
+  const decimales = (t.split('.')[1] || '').replace(/0+$/, '').length;
+  if (decimales > c.dec)
+    return { error: c.dec ? `Usa como máximo ${c.dec} decimales.` : 'Escribe un número entero.' };
+  const n = Number(t);
+  if (n < c.min) return { error: `El mínimo es ${formato(c.min)}.` };
+  if (n > c.max) return { error: `El máximo es ${formato(c.max)}.` };
+  return { n };
+}
+
+$('datos').innerHTML = CAMPOS.map(c => `
+  <div class="campo" id="campo-${c.id}">
+    <label for="${c.id}">${c.nombre}</label>
+    <div class="control">
+      <button type="button" data-id="${c.id}" data-signo="-1" aria-label="Bajar ${c.nombre.toLowerCase()}">−</button>
+      <div class="caja"><input id="${c.id}" type="text" inputmode="${c.dec ? 'decimal' : 'numeric'}" autocomplete="off"
+        maxlength="20" enterkeyhint="done" aria-describedby="error-${c.id}"><span aria-hidden="true">${c.unidad}</span></div>
+      <button type="button" data-id="${c.id}" data-signo="1" aria-label="Subir ${c.nombre.toLowerCase()}">+</button>
+    </div>
+    <p class="error" id="error-${c.id}" hidden></p>
+  </div>`).join('');
+
+/* ---------- Pantalla ---------- */
+let filas = [], elegido = Infinity, temporizador;
+
+// Reduce la letra si la cifra no cabe en móviles estrechos.
+const ajustar = campo => campo.classList.toggle('larga', campo.value.length > 9);
+
+function actualizar() {
+  const v = {}, fallos = [];
+  let esEjemplo = true;
+  for (const c of CAMPOS) {
+    const { n, error } = leer($(c.id).value, c);
+    ajustar($(c.id));
+    v[c.id] = n;
+    if (error) fallos.push(c.nombre.toLowerCase());
+    if (n !== c.valor) esEjemplo = false;
+    $('campo-' + c.id).classList.toggle('mal', !!error);
+    $(c.id).setAttribute('aria-invalid', !!error);
+    $('error-' + c.id).hidden = !error;
+    $('error-' + c.id).textContent = error || '';
+    for (const b of document.querySelectorAll(`button[data-id="${c.id}"]`))
+      b.setAttribute('aria-disabled', n === (b.dataset.signo < 0 ? c.min : c.max));
+  }
+
+  filas = fallos.length ? [] : calcular(v.capital, v.mensual, v.interes, v.anos);
+  const fin = filas[filas.length - 1];
+  const enorme = !!fin && !(fin.total <= MAX_TOTAL);
+  const valido = !!fin && !enorme;
+
+  $('ejemplo').hidden = !esEjemplo;
+  $('desglose').hidden = $('panel').hidden = !valido;
+  if (valido) {
+    $('frase').textContent = `En ${v.anos} ${v.anos === 1 ? 'año' : 'años'} tendrás`;
+    $('total').textContent = euros(fin.total);
+    $('aportado').textContent = euros(fin.aportado);
+    $('intereses').textContent = euros(fin.intereses);
+    $('tabla').innerHTML = filas.map(f => `<tr><th scope="row">${f.ano}</th><td>${euros(f.aportado)}</td><td>${euros(f.intereses)}</td><td>${euros(f.total)}</td></tr>`).join('');
+    dibujar();
+  } else {
+    $('frase').textContent = enorme ? 'Cifra demasiado grande: baja algún dato' : 'Revisa: ' + fallos.join(', ');
+    $('total').textContent = '—';
+  }
+  $('total').style.setProperty('--largo', Math.max(11, $('total').textContent.length));
+
+  clearTimeout(temporizador);
+  temporizador = setTimeout(() => {
+    $('lector').textContent = valido
+      ? `${$('frase').textContent} ${euros(fin.total)}. Aportado: ${euros(fin.aportado)}. Intereses: ${euros(fin.intereses)}.`
+      : $('frase').textContent;
+  }, 900);
+}
+
+/* ---------- Gráfico ---------- */
+const ALTO = 220, ARRIBA = 12, ABAJO = 26;
+let zona = { x: 0, ancho: 1 };
+
+function corto(n) {
+  if (n >= 1e6) return formato(n / 1e6, 2) + ' M€';
+  if (n >= 1e4) return formato(n / 1e3, 1) + ' mil €';
+  return formato(n, 2) + ' €';
+}
+
+function dibujar() {
+  const ancho = $('grafico').clientWidth;
+  if (!ancho || !filas.length) return;
+  const max = filas[filas.length - 1].total;
+
+  // Escala con marcas redondas
+  const bruto = (max || 1) / 3, base = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1, 2, 2.5, 5, 10].find(m => m * base >= bruto) * base;
+  const marcas = max ? Array.from({ length: Math.ceil(max / paso - 1e-9) + 1 }, (_, i) => i * paso) : [0];
+  const tope = marcas[marcas.length - 1] || 1;
+  const izq = Math.max(...marcas.map(m => corto(m).length)) * 7.6 + 8;
+  const util = ALTO - ARRIBA - ABAJO, y = n => ARRIBA + util * (1 - n / tope), suelo = y(0);
+  const col = (ancho - izq) / filas.length, grosor = Math.min(28, Math.max(2, col - Math.max(1.5, col * .25)));
+  zona = { x: izq, ancho: ancho - izq };
+
+  let s = marcas.map(m => `<line class="rejilla" x1="${izq}" x2="${ancho}" y1="${y(m)}" y2="${y(m)}"/><text x="${izq - 6}" y="${y(m) + 5}" text-anchor="end">${corto(m)}</text>`).join('');
+
+  const salto = [1, 2, 5, 10].find(k => k * col >= 24) || 10;
+  filas.forEach((f, i) => {
+    const cx = izq + col * (i + .5), x = cx - grosor / 2;
+    const hA = suelo - y(f.aportado), hI = suelo - y(f.total) - hA;
+    const hueco = hI > 4 && hA > 0 ? 2 : 0;
+    const rect = (clase, alto, abajo, redondo) => {
+      if (alto <= 0) return '';
+      const r = redondo ? Math.min(4, grosor / 2, alto) : 0;
+      return `<path class="${clase}" d="M${x} ${abajo}V${abajo - alto + r}q0 ${-r} ${r} ${-r}H${x + grosor - r}q${r} 0 ${r} ${r}V${abajo}Z"/>`;
+    };
+    s += `<g class="barra" data-ano="${f.ano}">${rect('b-aportado', hA, suelo, hI <= 0)}${rect('b-intereses', hI - hueco, suelo - hA - hueco, true)}</g>`;
+    if (f.ano % salto === 0 || filas.length === 1) s += `<text x="${cx}" y="${ALTO - 6}" text-anchor="middle">${f.ano}</text>`;
+  });
+  $('grafico').innerHTML = `<svg viewBox="0 0 ${ancho} ${ALTO}" aria-hidden="true">${s}</svg>`;
+  elegir(elegido);
+}
+
+// Si está elegido el último año, lo sigue estando al cambiar el plazo.
+function elegir(ano) {
+  const n = filas.length;
+  if (!n) return;
+  elegido = ano >= n ? Infinity : Math.max(1, ano);
+  const f = filas[Math.min(elegido, n) - 1];
+  $('d-ano').textContent = 'Año ' + f.ano;
+  $('d-total').textContent = euros(f.total);
+  $('d-aportado').textContent = euros(f.aportado);
+  $('d-intereses').textContent = euros(f.intereses);
+  for (const g of document.querySelectorAll('.barra')) g.classList.toggle('activa', +g.dataset.ano === f.ano);
+  const a = $('grafico');
+  a.setAttribute('aria-valuemax', n);
+  a.setAttribute('aria-valuenow', f.ano);
+  a.setAttribute('aria-valuetext', `Año ${f.ano}: ${euros(f.total)}. Aportado ${euros(f.aportado)}. Intereses ${euros(f.intereses)}.`);
+}
+
+/* ---------- Eventos ---------- */
+$('datos').addEventListener('input', actualizar);
+$('datos').addEventListener('submit', e => { e.preventDefault(); document.activeElement.blur(); });
+$('datos').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const c = CAMPOS.find(c => c.id === b.dataset.id);
+  const { n = c.min } = leer($(c.id).value, c);
+  const nuevo = Math.min(c.max, Math.max(c.min, n + c.paso * b.dataset.signo));
+  $(c.id).value = formato(nuevo, c.dec);
+  actualizar();
+});
+for (const c of CAMPOS) {
+  const campo = $(c.id);
+  campo.value = formato(c.valor, c.dec);
+  campo.addEventListener('focus', () => {
+    const { n } = leer(campo.value, c);
+    if (n !== undefined) campo.value = String(n).replace('.', ','); // Sin puntos mientras se escribe
+    campo.select();
+  });
+  campo.addEventListener('blur', () => {
+    const { n } = leer(campo.value, c);
+    if (n !== undefined) campo.value = formato(n, c.dec);
+    ajustar(campo);
+  });
+}
+const tocar = e => {
+  const x = e.clientX - $('grafico').getBoundingClientRect().left - zona.x;
+  elegir(Math.min(filas.length, Math.floor(x / zona.ancho * filas.length) + 1));
+};
+$('grafico').addEventListener('pointerdown', tocar);
+$('grafico').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) tocar(e); });
+$('grafico').addEventListener('keydown', e => {
+  const n = filas.length, a = Math.min(elegido, n);
+  const destino = { ArrowLeft: a - 1, ArrowDown: a - 1, ArrowRight: a + 1, ArrowUp: a + 1, Home: 1, End: n }[e.key];
+  if (destino === undefined) return;
+  e.preventDefault();
+  elegir(destino);
+});
+addEventListener('resize', dibujar);
+actualizar();
+</script>
+</body>
+</html>
