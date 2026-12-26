@@ -1,6 +1,25 @@
 {
   "comprobado": "2026-12-26",
+  "minimo": 2,
   "bancos": [
+    { "nombre": "Laboral Kutxa", "logo": "laboral-kutxa.png", "ofertas": [
+      { "producto": "Depósito Bienvenida a 12 meses", "tae": 3.5, "tin": 3.5, "hasta": "2026-12-31", "nuevos": true,
+        "condiciones": "Máximo 25.000 €. Con recibos o compras de al menos 50 € al mes. Sin ellos, 3 % TAE.",
+        "url": "https://www.laboralkutxa.com/es/personas/hazte-cliente-nomina-pension-noviembre26/" },
+      { "producto": "Depósito Plazonet a 12 meses", "tae": 2, "tin": 2,
+        "condiciones": "Se contrata desde su banca por internet.",
+        "url": "https://www.laboralkutxa.com/es/personas/ahorro-inversion/depositos/plazonet/" } ] },
+    { "nombre": "B100", "logo": "b100.png", "ofertas": [
+      { "producto": "Cuenta Health", "tae": 3.4, "tin": 3.349,
+        "condiciones": "Máximo 50.000 €. Solo metes hasta 60 € al día, si cumples retos de salud. Pide 8 compras y 200 € al mes con su tarjeta; sin ellas, 2,85 % TAE. Interés garantizado hasta el 19 de marzo de 2027.",
+        "url": "https://b100.es/es/banco/cuentas/cuenta-health/" },
+      { "producto": "Cuenta Save", "tae": 3, "tin": 2.96, "hasta": "2027-03-19", "nuevos": true,
+        "condiciones": "Máximo 100.000 €. El interés está garantizado solo hasta el 19 de marzo de 2027.",
+        "url": "https://b100.es/es/banco/cuentas/cuenta-ahorro-deposito/" } ] },
+    { "nombre": "Caja Rural de Navarra", "logo": "caja-rural-navarra.png", "ofertas": [
+      { "producto": "Depósito Nómina a 12 meses", "tae": 3, "tin": 3, "hasta": "2026-12-31",
+        "condiciones": "Máximo 100.000 €. Hay que llevar por primera vez una nómina de al menos 1.200 €. Sin ella, 1,75 % TAE.",
+        "url": "https://www.cajaruraldenavarra.com/es/deposito-nomina" } ] },
     { "nombre": "Trade Republic", "logo": "trade-republic.png", "ofertas": [
       { "producto": "Cuenta con intereses", "tae": 4.07, "tin": 4, "hasta": "2027-03-01", "nuevos": true,
         "condiciones": "Para los primeros 20.000 €. El interés dura solo hasta el 1 de marzo de 2027. Hay que activarlo en su app.",

@@ -13,9 +13,10 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - Mantener los avisos: el total descuenta la retención, pero no el impuesto final, comisiones ni inflación; cálculo orientativo.
 
 ## Menú «Bancos»
-- Las ofertas están en `ofertas.json`; la app lo lee cada vez que se abre el menú. Todas en una sola lista, de mayor a menor TAE (las caducadas, al final), sin publicidad ni recomendaciones.
+- Las ofertas están en `ofertas.json`; la app lo lee cada vez que se abre el menú. Todas en una sola lista, de mayor a menor TAE, sin publicidad ni recomendaciones.
+- Solo se muestran las ofertas que llegan a `minimo` (2 % TAE) y no han caducado. Los demás bancos siguen en el archivo: hay que revisarlos también, y volverán a salir solos cuando mejoren.
 - Solo cifras leídas en la web o los documentos oficiales de cada banco, nunca en comparadores. Si no se pueden comprobar, decirlo en `condiciones`.
-- `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); pasado ese día sale «Caducada». `nuevos`: solo clientes nuevos.
+- `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); pasado ese día deja de salir. `nuevos`: solo clientes nuevos.
 - El enlace lleva a la página del producto. Los logotipos son los oficiales; sin logotipo se muestran las iniciales con `color`.
 
 ## Cálculo

@@ -230,7 +230,7 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
   <div class="barra"><div><h2 id="t-bancos">Bancos</h2><button type="button" id="cerrar">Cerrar</button></div></div>
   <div class="interior">
     <p id="comprobado" role="status"></p>
-    <p class="gris">De mayor a menor TAE. La primera no siempre es la mejor para ti: mira las condiciones y confírmalas en la web del banco antes de contratar. No es una recomendación ni publicidad.</p>
+    <p class="gris"><span id="criterio"></span> La primera no siempre es la mejor para ti: mira las condiciones y confírmalas en la web del banco antes de contratar. No es una recomendación ni publicidad.</p>
     <div id="lista-bancos"></div>
     <button type="button" class="discreto" id="recargar">Volver a cargar</button>
   </div>
@@ -539,7 +539,7 @@ const crear = (etiqueta, clase, ...hijos) => {
 };
 const fecha = iso => new Date(iso + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
-function pintarOferta({ b, o, caducada }) {
+function pintarOferta({ b, o }) {
   const logo = crear('span', 'logo');
   logo.setAttribute('aria-hidden', 'true');
   if (b.logo) {
@@ -551,8 +551,8 @@ function pintarOferta({ b, o, caducada }) {
     logo.style.background = b.color;
     logo.append(b.nombre.slice(0, 3));
   }
-  const detalle = [!caducada && o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos',
-    o.hasta && `${caducada ? 'Terminó' : 'Hasta'} el ${fecha(o.hasta)}`].filter(Boolean).join(' · ');
+  const detalle = [o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos',
+    o.hasta && `Hasta el ${fecha(o.hasta)}`].filter(Boolean).join(' · ');
   const a = crear('a', 'enlace', 'Ver en la web de ' + b.nombre);
   if (/^https:\/\//.test(o.url)) a.href = o.url;
   a.target = '_blank';
@@ -560,9 +560,9 @@ function pintarOferta({ b, o, caducada }) {
   a.setAttribute('aria-label', `Ver ${o.producto} en la web de ${b.nombre}`);
   return crear('article', 'tarjeta',
     crear('div', 'banco', logo, crear('div', '', crear('h3', '', b.nombre), crear('p', '', o.producto)),
-      crear('p', 'tasa', ...(caducada ? ['Caducada'] : [porcentaje(o.tae), crear('span', '', ' TAE')]))),
+      crear('p', 'tasa', porcentaje(o.tae), crear('span', '', ' TAE'))),
     ...(detalle ? [crear('p', 'gris', detalle)] : []),
-    crear('p', 'gris', caducada ? 'Mira en su web si hay una oferta nueva.' : o.condiciones), a);
+    crear('p', 'gris', o.condiciones), a);
 }
 
 async function cargarBancos() {
@@ -573,10 +573,12 @@ async function cargarBancos() {
     const respuesta = await fetch('ofertas.json', { cache: 'no-store' });
     if (!respuesta.ok) throw new Error(respuesta.status);
     const datos = await respuesta.json(), ahora = new Date(), hoy = ahora.toLocaleDateString('sv-SE'); // AAAA-MM-DD
-    // De mayor a menor TAE; si empatan, antes las que valen para todos; las caducadas, al final
-    const todas = datos.bancos.flatMap(b => b.ofertas.map(o => ({ b, o, caducada: o.hasta < hoy })))
-      .sort((x, y) => x.caducada - y.caducada || y.o.tae - x.o.tae || !!x.o.nuevos - !!y.o.nuevos);
+    // Solo las vigentes que llegan al mínimo, de mayor a menor TAE; si empatan, antes las que valen para todos
+    const todas = datos.bancos.flatMap(b => b.ofertas.map(o => ({ b, o })))
+      .filter(({ o }) => o.tae >= datos.minimo && !(o.hasta < hoy))
+      .sort((x, y) => y.o.tae - x.o.tae || !!x.o.nuevos - !!y.o.nuevos);
     $('lista-bancos').replaceChildren(...todas.map(pintarOferta));
+    $('criterio').textContent = `Solo salen las ofertas en vigor desde el ${formato(datos.minimo)}\u00a0% TAE, de mayor a menor.`;
     const dias = Math.floor((ahora - new Date(datos.comprobado + 'T00:00')) / 864e5);
     aviso.className = dias > 10 ? 'aviso error' : 'aviso';
     aviso.textContent = `Ofertas comprobadas el ${fecha(datos.comprobado)}.` + (dias > 10 ? ' Pueden haber cambiado: confírmalas en cada web.' : '');
