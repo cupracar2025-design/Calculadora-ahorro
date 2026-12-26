@@ -141,9 +141,10 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
 .banco h3 { margin: 0; font-size: 1.1875rem; }
 .logo { flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: .75rem; background: #fff; border: 1px solid var(--linea); overflow: hidden; color: #fff; font-weight: bold; font-size: 1rem; }
 .logo img { width: 2.25rem; height: 2.25rem; object-fit: contain; }
-.oferta { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--linea); }
-.oferta .fila { font-weight: bold; }
-.oferta .gris { margin-top: .25rem; }
+.banco > div { flex: 1; min-width: 0; }
+.banco .tasa { font-weight: bold; font-size: 1.1875rem; text-align: right; line-height: 1.2; }
+.banco .tasa span { display: block; font-size: 1rem; font-weight: normal; color: var(--gris); }
+#lista-bancos .gris { margin-top: .375rem; }
 .enlace { display: flex; align-items: center; justify-content: center; min-height: 3rem; margin-top: .625rem; padding: .25rem .75rem; border-radius: .6875rem; background: var(--azul-suave); color: var(--azul); font-weight: bold; text-align: center; text-decoration: none; }
 .nota { margin-top: 1rem; }
 .nota p + p { margin-top: .5rem; }
@@ -229,7 +230,7 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
   <div class="barra"><div><h2 id="t-bancos">Bancos</h2><button type="button" id="cerrar">Cerrar</button></div></div>
   <div class="interior">
     <p id="comprobado" role="status"></p>
-    <p class="gris">De mayor a menor TAE. Mira siempre las condiciones en la web del banco antes de contratar. No es una recomendación ni publicidad.</p>
+    <p class="gris">De mayor a menor TAE. La primera no siempre es la mejor para ti: mira las condiciones y confírmalas en la web del banco antes de contratar. No es una recomendación ni publicidad.</p>
     <div id="lista-bancos"></div>
     <button type="button" class="discreto" id="recargar">Volver a cargar</button>
   </div>
@@ -538,7 +539,7 @@ const crear = (etiqueta, clase, ...hijos) => {
 };
 const fecha = iso => new Date(iso + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
-function pintarBanco(b, hoy) {
+function pintarOferta({ b, o, caducada }) {
   const logo = crear('span', 'logo');
   logo.setAttribute('aria-hidden', 'true');
   if (b.logo) {
@@ -550,20 +551,18 @@ function pintarBanco(b, hoy) {
     logo.style.background = b.color;
     logo.append(b.nombre.slice(0, 3));
   }
-  return crear('article', 'tarjeta', crear('div', 'banco', logo, crear('h3', '', b.nombre)), ...b.ofertas.sort((x, y) => y.tae - x.tae).map(o => {
-    const caducada = o.hasta < hoy;
-    const tasa = crear('span', '', caducada ? 'Caducada' : porcentaje(o.tae) + ' TAE');
-    const detalle = [!caducada && o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos',
-      o.hasta && `${caducada ? 'Terminó' : 'Hasta'} el ${fecha(o.hasta)}`].filter(Boolean).join(' · ');
-    const a = crear('a', 'enlace', 'Ver en la web de ' + b.nombre);
-    if (/^https:\/\//.test(o.url)) a.href = o.url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.setAttribute('aria-label', `Ver ${o.producto} en la web de ${b.nombre}`);
-    return crear('div', 'oferta', crear('p', 'fila', crear('span', '', o.producto), ' ', tasa),
-      ...(detalle ? [crear('p', 'gris', detalle)] : []),
-      crear('p', 'gris', caducada ? 'Mira en su web si hay una oferta nueva.' : o.condiciones), a);
-  }));
+  const detalle = [!caducada && o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos',
+    o.hasta && `${caducada ? 'Terminó' : 'Hasta'} el ${fecha(o.hasta)}`].filter(Boolean).join(' · ');
+  const a = crear('a', 'enlace', 'Ver en la web de ' + b.nombre);
+  if (/^https:\/\//.test(o.url)) a.href = o.url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.setAttribute('aria-label', `Ver ${o.producto} en la web de ${b.nombre}`);
+  return crear('article', 'tarjeta',
+    crear('div', 'banco', logo, crear('div', '', crear('h3', '', b.nombre), crear('p', '', o.producto)),
+      crear('p', 'tasa', ...(caducada ? ['Caducada'] : [porcentaje(o.tae), crear('span', '', ' TAE')]))),
+    ...(detalle ? [crear('p', 'gris', detalle)] : []),
+    crear('p', 'gris', caducada ? 'Mira en su web si hay una oferta nueva.' : o.condiciones), a);
 }
 
 async function cargarBancos() {
@@ -574,8 +573,10 @@ async function cargarBancos() {
     const respuesta = await fetch('ofertas.json', { cache: 'no-store' });
     if (!respuesta.ok) throw new Error(respuesta.status);
     const datos = await respuesta.json(), ahora = new Date(), hoy = ahora.toLocaleDateString('sv-SE'); // AAAA-MM-DD
-    const mejor = b => Math.max(-1, ...b.ofertas.filter(o => !(o.hasta < hoy)).map(o => o.tae));
-    $('lista-bancos').replaceChildren(...datos.bancos.sort((a, b) => mejor(b) - mejor(a)).map(b => pintarBanco(b, hoy)));
+    // De mayor a menor TAE; si empatan, antes las que valen para todos; las caducadas, al final
+    const todas = datos.bancos.flatMap(b => b.ofertas.map(o => ({ b, o, caducada: o.hasta < hoy })))
+      .sort((x, y) => x.caducada - y.caducada || y.o.tae - x.o.tae || !!x.o.nuevos - !!y.o.nuevos);
+    $('lista-bancos').replaceChildren(...todas.map(pintarOferta));
     const dias = Math.floor((ahora - new Date(datos.comprobado + 'T00:00')) / 864e5);
     aviso.className = dias > 10 ? 'aviso error' : 'aviso';
     aviso.textContent = `Ofertas comprobadas el ${fecha(datos.comprobado)}.` + (dias > 10 ? ' Pueden haber cambiado: confírmalas en cada web.' : '');
