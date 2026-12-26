@@ -129,6 +129,7 @@ summary .gris { font-weight: normal; }
 .bancos svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 body:has(dialog[open]) { overflow: hidden; }
 dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0 0 2rem; border: 0; background: var(--fondo); color: var(--texto); overflow-y: auto; overscroll-behavior: contain; }
+.revisar { display: flex; align-items: center; justify-content: center; margin: .75rem 0 .5rem; text-align: center; text-decoration: none; }
 .barra { position: sticky; top: 0; z-index: 1; background: var(--marino); color: #fff; }
 .barra div { max-width: 34rem; margin: 0 auto; padding: .375rem .5rem .375rem 1rem; display: flex; align-items: center; justify-content: space-between; }
 .barra h2 { margin: 0; }
@@ -237,9 +238,11 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
   <div class="barra"><div><h2 id="t-bancos">Bancos</h2><button type="button" id="cerrar">Cerrar</button></div></div>
   <div class="interior">
     <p id="comprobado" role="status"></p>
+    <button type="button" class="discreto" id="recargar" hidden>Volver a intentarlo</button>
+    <a class="accion revisar" id="revisar" target="_blank" rel="noopener noreferrer">Actualizar ofertas con Claude</a>
+    <p class="gris">Se abre Claude con el encargo escrito: pulsa enviar. Cuando acabe, acepta los cambios en GitHub.</p>
     <p class="gris"><span id="criterio"></span> La primera no siempre es la mejor para ti: mira las condiciones y confírmalas en la web del banco antes de contratar. No es una recomendación ni publicidad.</p>
     <div id="lista-bancos"></div>
-    <button type="button" class="discreto" id="recargar">Volver a cargar</button>
   </div>
 </dialog>
 
@@ -581,7 +584,15 @@ function pintarOferta({ b, o }, i, hoy) {
     crear('p', 'gris', o.condiciones), mas, a);
 }
 
+// Abre una sesión nueva de Claude Code con el encargo escrito. No envía ningún dato de la calculadora.
+$('revisar').href = 'https://claude.ai/code?' + new URLSearchParams({
+  repositories: 'cupracar2025-design/Calculadora-ahorro',
+  prompt: 'Revisa las ofertas del menú «Bancos» siguiendo el apartado «Revisión de ofertas» de CLAUDE.md. '
+    + 'Prepárame una petición (pull request) con los cambios y explícame en español sencillo qué ha cambiado y cómo aceptarla.',
+}).toString().replaceAll('+', '%20');
+
 async function cargarBancos() {
+  $('recargar').hidden = true;
   const aviso = $('comprobado');
   aviso.className = '';
   aviso.textContent = 'Cargando ofertas…';
@@ -600,6 +611,7 @@ async function cargarBancos() {
     aviso.textContent = `Ofertas comprobadas el ${fecha(datos.comprobado)}.` + (dias > 10 ? ' Pueden haber cambiado: confírmalas en cada web.' : '');
   } catch {
     aviso.className = 'aviso error';
+    $('recargar').hidden = false;
     aviso.textContent = 'No se han podido cargar las ofertas. Comprueba tu conexión y vuelve a intentarlo.';
   }
 }

@@ -20,6 +20,14 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - En cada revisión se analizan todos los bancos y todas sus ofertas, y cada oferta que se muestra lleva `porque` (por qué destaca, en una frase), `pros` y `contras`, breves y sacados de la web del banco: límites, requisitos, qué pasa al cancelar y garantía. Si una oferta cambia, revisar también las frases que la comparan con las demás.
 - El enlace lleva a la página del producto. Los logotipos son los oficiales; sin logotipo se muestran las iniciales con `color`.
 
+## Revisión de ofertas
+La pide el usuario con el botón «Actualizar ofertas con Claude» del menú. No hay revisiones automáticas.
+1. Partir de la última versión de `main`. Abrir la web oficial de **todos** los bancos de `ofertas.json`, también los que no se muestran, y mirar todos sus depósitos y cuentas, no solo los ya apuntados. Buscar también bancos nuevos con buenas ofertas y proponerlos sin añadirlos.
+2. Actualizar cada oferta: TAE, TIN, fecha límite para contratar, condiciones, por qué destaca, pros y contras. Quitar las que ya no existan.
+3. Si una web no deja entrar o la cifra es dudosa, no inventar nada ni usar comparadores: dejar el dato anterior, escribir en `condiciones` de qué fecha es y decírselo al usuario.
+4. Cambiar `comprobado` a la fecha de la revisión. Comprobar que el menú se abre, que está ordenado y que los enlaces funcionan.
+5. Preparar una petición para que el usuario la acepte: no publicar directamente. Resumir en una tabla qué sube, qué baja, qué entra, qué sale, qué caduca pronto y qué no se pudo comprobar.
+
 ## Cálculo
 - Mes a mes: interés = saldo remunerado × TIN / 12. Plazo de 1 a 120 meses.
 - Cuenta: los intereses netos se suman al saldo en cada pago (mensual, trimestral o anual). Si el plazo acaba a mitad de periodo, se paga lo acumulado.
