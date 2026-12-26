@@ -5,7 +5,7 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 ## Normas
 - Todo en español y pensado para el móvil: clara, letra grande, botones fáciles de pulsar (mínimo 48 px) y resultado visible sin buscarlo.
 - Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo va `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia).
-- Datos: depósito o cuenta remunerada, dinero depositado, interés anual (TIN o TAE, a elegir) y plazo en meses. Sin aportaciones mensuales.
+- Datos: depósito o cuenta remunerada, dinero depositado, interés anual (TIN o TAE, a elegir) y plazo en meses (mínimo 1, máximo 120). Sin aportaciones mensuales.
 - Todo empieza vacío, con el resultado a 0,00 €.
 - Resultado: total al vencimiento, dinero depositado, intereses ganados, TIN, TAE y gráfico de intereses por meses.
 - Depósito: interés simple, cobrado al final del plazo: dinero × TIN × meses / 12.
