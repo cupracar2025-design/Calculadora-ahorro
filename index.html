@@ -126,6 +126,10 @@ summary .gris { font-weight: normal; }
 #orden .gana { font-weight: bold; color: var(--verde); white-space: nowrap; margin-left: auto; }
 #orden .gris { flex-basis: 100%; }
 #lista-avisos { margin: 0; padding-left: 1.25rem; font-size: 1rem; }
+#lista-desglose { list-style: none; margin: .5rem 0 0; padding: 0; }
+#lista-desglose li { padding: .5rem 0; border-top: 1px solid var(--linea); }
+#lista-desglose div { display: flex; justify-content: space-between; gap: .75rem; }
+#lista-desglose b { white-space: nowrap; }
 #lista-avisos li + li { margin-top: .375rem; }
 
 /* Bancos */
@@ -217,6 +221,12 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
     <ul id="lista-avisos"></ul>
   </section>
 
+  <section class="tarjeta" id="desglose" hidden>
+    <h2>Cómo se calcula</h2>
+    <p class="gris" id="de-quien"></p>
+    <ul id="lista-desglose"></ul>
+  </section>
+
   <form id="datos" autocomplete="off" novalidate>
     <div class="selector" id="pestanas" role="group" aria-label="Oferta que estás rellenando" hidden></div>
     <div class="tarjeta" id="campo-nombre" hidden></div>
@@ -286,14 +296,16 @@ const aTin = (tae, m) => ((1 + tae / 100) ** (m / 12) - 1) * 12 / m * 100;
 // Mes a mes. tramos: [{ hasta, tin, maximo, resto }]. hasta puede caer a mitad de mes. resto: TIN de lo que pasa del máximo. m: meses entre pagos. Si el plazo acaba a mitad de periodo, se paga lo acumulado.
 function simular({ cuenta, capital, meses, m, tramos, maximo = Infinity, retencion }) {
   let saldo = capital, pendiente = 0, bruto = 0, neto = 0;
-  const pagos = [];
+  const pagos = [], partes = tramos.map(() => 0); // partes: intereses brutos de cada tramo
   for (let mes = 1; mes <= meses; mes++) {
     let desde = mes - 1;
-    for (const t of tramos) {
+    for (const [i, t] of tramos.entries()) {
       const parte = Math.min(mes, t.hasta) - desde; // Parte del mes que cae en este tramo
       if (parte <= 0) continue;
       const tope = t.maximo ?? maximo;
-      pendiente += (Math.min(saldo, tope) * t.tin + Math.max(0, saldo - tope) * (t.resto || 0)) / 100 / 12 * parte;
+      const interes = (Math.min(saldo, tope) * t.tin + Math.max(0, saldo - tope) * (t.resto || 0)) / 100 / 12 * parte;
+      pendiente += interes;
+      partes[i] += interes;
       desde += parte;
     }
     if (mes % m === 0 || mes === meses) {
@@ -305,7 +317,7 @@ function simular({ cuenta, capital, meses, m, tramos, maximo = Infinity, retenci
       pendiente = 0;
     }
   }
-  return { bruto, neto, pagos };
+  return { bruto, neto, pagos, partes };
 }
 
 // Interés anual compuesto equivalente a toda la operación, antes de la retención.
@@ -388,31 +400,33 @@ function leer(texto, c) {
 const frecuencias = (producto, meses, banco) => producto === 'cuenta' ? (banco && banco.cobro === 6 ? [1, 3, 6, 12] : [1, 3, 12])
   : [0, 1, 3, 12].filter(f => !f || (meses > f && meses % f === 0));
 
+// Qué interés se aplica en cada parte del plazo y cuánto da. Solo si hay algo que explicar.
+function desglosar({ capital, meses, tramos, maximo = Infinity }, partes, bruto) {
+  if (tramos.length < 2 && capital <= maximo) return [];
+  let desde = 0, queda = bruto;
+  return tramos.filter(t => t.hasta === Infinity || t.hasta > 0).map((t, i, todos) => {
+    const hasta = Math.min(t.hasta, meses), tope = t.maximo ?? maximo, ultimo = i === todos.length - 1;
+    const importe = ultimo ? centimos(queda) : centimos(partes[tramos.indexOf(t)]);
+    queda -= importe; // El último se lleva el redondeo: la suma es siempre el total bruto
+    const fila = { desde, hasta, tin: t.tin, importe, tope: capital > tope && t.tin && t.tin !== t.resto ? tope : undefined, resto: t.resto };
+    desde = hasta;
+    return fila;
+  });
+}
 // Particularidades de una oferta de «Bancos». Cada una deja de aplicarse si la persona cambia a mano la cifra a la que afecta.
 function reglas(o, capital, meses) {
   const c = o.banco;
   if (!c || o.producto !== c.producto) return {};
   const igual = (...campos) => campos.every(k => o[k] === o.inicial[k]);
-  const deposito = c.producto === 'deposito';
   return {
     escala: igual('interes', 'tipo', 'maximo') ? (c.escalas || []).findLast(e => capital > e.desde) : undefined,
     dura: o.promo && c.hasta && igual('promoMeses') ? o.exacto : undefined,
     acaba: igual('despues') ? c.acaba : undefined,
     maximoDespues: igual('maximo', 'despues') ? c.maximoDespues : undefined,
     resto: igual('maximo') ? c.resto : undefined,
-    cancela: deposito && meses < c.dura ? c.cancelar : undefined,
+    corto: c.producto === 'deposito' && meses < c.dura,
   };
 }
-// TIN que queda al cancelar un depósito antes de tiempo, con las normas del banco.
-function tinCancelado(tin, meses, c) {
-  const n = c.cancelar;
-  if (n.desde && meses < n.desde) return 0;
-  const cobrados = n.periodo ? Math.floor(meses / c.cobro) * c.cobro : meses;
-  const bruto = (n.tin ?? tin) * cobrados / 12; // En % del dinero
-  const quita = Math.min((n.comision || 0) + (n.anual || 0) * (c.dura - meses) / 12, bruto * (n.tope ?? 100) / 100);
-  return (bruto - quita) * 12 / meses;
-}
-
 function evaluar(o) {
   const v = {}, errores = {}, faltan = [];
   const ver = (id, obligatorio = true) => {
@@ -434,18 +448,17 @@ function evaluar(o) {
   if (faltan.length || Object.keys(errores).length) return r;
 
   const x = reglas(o, v.capital, v.meses), dura = x.dura ?? v.promoMeses;
-  const m = x.cancela ? v.meses : f || v.meses, tin = n => o.tipo === 'TAE' ? aTin(n, m) : n;
+  const m = f || v.meses, tin = n => o.tipo === 'TAE' ? aTin(n, m) : n;
   const interes = x.escala ? x.escala.tin : tin(v.interes), resto = x.resto && tin(x.resto);
   const cambia = o.promo && dura < v.meses && v.despues !== undefined;
-  let tramos = [{ hasta: cambia ? dura : Infinity, tin: interes, resto }];
+  const tramos = [{ hasta: cambia ? dura : Infinity, tin: interes, resto }];
   if (cambia) tramos.push({ hasta: x.acaba || Infinity, tin: tin(v.despues), resto, maximo: x.maximoDespues });
   if (cambia && x.acaba < v.meses) tramos.push({ hasta: Infinity, tin: 0 });
-  if (x.cancela) tramos = [{ hasta: Infinity, tin: tinCancelado(interes, v.meses, o.banco) }];
   const maximo = x.escala ? x.escala.maximo : v.maximo;
   const datos = { cuenta: o.producto === 'cuenta', capital: v.capital, meses: v.meses, m, tramos, maximo, retencion: v.retencion };
-  const s = simular(datos), media = cambia || !!x.cancela || maximo !== undefined;
+  const s = simular(datos), media = cambia || maximo !== undefined;
   return Object.assign(r, cuadrar(v.capital, s.bruto, s.neto), {
-    valido: true, media, cancela: !!x.cancela, tines: tramos.map(t => t.tin),
+    valido: true, media, tines: tramos.map(t => t.tin), desglose: desglosar(datos, s.partes, centimos(s.bruto)),
     tae: media ? taeMedia(datos) : o.tipo === 'TAE' ? v.interes : aTae(v.interes, m),
   });
 }
@@ -510,7 +523,6 @@ function actualizar() {
   // Un fallo no puede quedar escondido en «Más opciones»
   if (['promoMeses', 'despues', 'maximo', 'retencion'].some(id => errores[id])) $('opciones').open = true;
   $('supuesto').textContent = cuenta ? 'Supone que no sacas dinero y que el banco no cambia las condiciones. Los intereses los pones tú: míralos en la oferta.'
-    : r.cancela ? 'Supone que cancelas el depósito al acabar tu plazo, con las normas de su web. Confírmalas con el banco.'
     : 'Supone que no sacas el dinero antes de tiempo: el banco podría cobrarte una penalización. El interés lo pones tú: míralo en la oferta.';
 
   // Tarjeta principal
@@ -541,6 +553,7 @@ function actualizar() {
 
   pintarComparacion(todas);
   pintarAvisos();
+  pintarDesglose(r);
 
   clearTimeout(temporizador);
   temporizador = setTimeout(() => {
@@ -619,10 +632,22 @@ function avisosDe(o) {
     capital < c.minimo && `Pide un mínimo de ${formato(c.minimo)} €.`,
     x.escala && `Con más de ${formato(x.escala.desde)} €, paga el ${formato(x.escala.tae)}\u00a0% TAE.`,
     capital > maximo && (x.resto && c.exceso || `Solo paga por ${formato(maximo)} €: el resto se cuenta sin intereses.`),
-    x.cancela && `Dura ${c.dura} meses y tu plazo es menor. ${x.cancela.texto}`,
+    x.corto && `Dura ${c.dura} meses. Aquí se cuenta solo la parte de tu plazo, sin penalización: mira en sus contras qué pasa si cancelas.`,
     acaba && despues === 0 && `Su interés ${fin}. Desde ahí se cuenta un 0 %: si sabes cuánto te darán, cámbialo en «Más opciones».`,
     acaba && c.nota,
   ].filter(Boolean);
+}
+function pintarDesglose(r) {
+  const filas = r.desglose || [], exacto = n => Math.abs(n - Math.round(n)) < 1e-9, dia = n => new Date(Date.now() + Math.round(n * 365.25 / 12) * 864e5).toLocaleDateString('sv-SE');
+  $('desglose').hidden = !filas.length;
+  $('de-quien').textContent = (ofertas.length > 1 || ofertas[activa].banco ? nombreDe(activa) + '. ' : '') + 'Intereses antes de la retención:';
+  $('lista-desglose').replaceChildren(...filas.map(f => {
+    const cuando = !exacto(f.hasta) ? `Hasta el ${fecha(dia(f.hasta - 12 / 365.25))}`
+      : !exacto(f.desde) ? `Después, hasta el mes ${f.hasta}`
+      : f.hasta - f.desde <= 1 ? `Mes ${f.hasta}` : `Meses ${f.desde + 1} a ${f.hasta}`;
+    const nota = f.tin ? `TIN ${porcentaje(f.tin)}` + (f.tope ? ` por ${formato(f.tope)} €; el resto, ${porcentaje(f.resto || 0)}` : '') : 'Sin intereses';
+    return crear('li', '', crear('div', '', crear('span', '', cuando), crear('b', '', euros(f.importe))), crear('p', 'gris', nota));
+  }));
 }
 function pintarAvisos() {
   const lista = ofertas.flatMap((o, i) => avisosDe(o).map(t => crear('li', '', crear('b', '', nombreDe(i) + ': '), t)));
