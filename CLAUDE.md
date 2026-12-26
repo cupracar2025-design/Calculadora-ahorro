@@ -7,13 +7,14 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo van `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia), `ofertas.json` y la carpeta `logos/`.
 - Todo empieza vacío, salvo la retención (19 %). Las cifras se escriben con el teclado: sin botones − y +.
 - Colores: tarjeta principal #042C53, fondo #EEF2F7, azul #185FA5 para lo que se toca, verde solo para la ganancia, gris para lo secundario. Modo claro y oscuro.
-- No guardar datos. En la calculadora los tipos los pone el usuario; las ofertas reales van solo en el menú «Bancos».
+- No guardar datos. En la calculadora los tipos los pone el usuario; las ofertas reales van solo en el menú «Ofertas bancos».
 - No añadir gráficos, inflación, aportaciones mensuales, comisiones, registro ni publicidad.
 - No cambiar fórmulas ni quitar funciones sin preguntar.
 - Mantener los avisos: el total descuenta la retención, pero no el impuesto final, comisiones ni inflación; cálculo orientativo.
 
-## Menú «Bancos»
-- Las ofertas están en `ofertas.json`; la app lo lee cada vez que se abre el menú. Todas en una sola lista, de mayor a menor TAE, sin publicidad ni recomendaciones.
+## Menú «Ofertas bancos»
+- Las ofertas están en `ofertas.json`; la app lo lee al abrirse, al volver a ella y cada vez que se abre el menú. Todas en una sola lista, de mayor a menor TAE, sin publicidad ni recomendaciones.
+- El botón del menú muestra cuántas ofertas hay, la TAE más alta y los logotipos de los cinco primeros bancos de la lista. Se calcula solo: no escribir nada a mano.
 - Solo se muestran las ofertas que llegan a `minimo` (2 % TAE) y no han caducado. Los demás bancos siguen en el archivo: hay que revisarlos también, y volverán a salir solos cuando mejoren.
 - Solo cifras leídas en la web o los documentos oficiales de cada banco, nunca en comparadores. Si no se pueden comprobar, decirlo en `condiciones`.
 - `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); si no se publica, no ponerlo. `fin` es el último día en que se cobra ese interés. Pasado cualquiera de los dos, la oferta deja de salir. `nuevos`: solo clientes nuevos.
