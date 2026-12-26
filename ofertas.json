@@ -22,7 +22,7 @@
       { "producto": "Cuenta Ahorro", "tae": 1, "tin": 0.995,
         "condiciones": "Para los primeros 50.000 €. Sube por tramos si tienes más dinero o inviertes con ellos.",
         "url": "https://www.selfbank.es/ahorrar/cuenta-ahorro-self" } ] },
-    { "nombre": "Pibank", "color": "#C8102E", "ofertas": [
+    { "nombre": "Pibank", "logo": "pibank.png", "ofertas": [
       { "producto": "Depósito a 12 meses", "tae": 3.03, "tin": 3, "hasta": "2026-12-31",
         "condiciones": "Sin importe mínimo. Paga los intereses cada tres meses.",
         "url": "https://www.pibank.es/deposito-bancario-plazo-fijo/" },
@@ -36,7 +36,7 @@
       { "producto": "Cuenta Nómina", "tae": 5, "tin": 4.94, "hasta": "2027-03-31",
         "condiciones": "Solo para los primeros 10.000 € y el primer año; el segundo, 2 % TAE. Pide nómina de 800 €, recibos y pagos con tarjeta.",
         "url": "https://www.bankinter.com/banca/cuentas-tarjetas/cuentas/cuenta-nomina" } ] },
-    { "nombre": "ING", "color": "#C24A00", "ofertas": [
+    { "nombre": "ING", "logo": "ing.png", "ofertas": [
       { "producto": "Depósito Bienvenida a 3 meses", "tae": 3, "tin": 2.967, "hasta": "2026-12-31", "nuevos": true,
         "condiciones": "Máximo 50.000 €. Al acabar, el dinero pasa a la Cuenta NARANJA, que paga menos.",
         "url": "https://www.ing.es/depositos-naranja" },
