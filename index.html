@@ -27,7 +27,7 @@
   }
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 14rem; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 15.5rem; }
 body {
   margin: 0; background: var(--fondo); color: var(--texto);
   font: 1.125rem/1.4 Arial, Helvetica, sans-serif;
@@ -117,11 +117,16 @@ th:first-child { text-align: left; }
 footer { height: 2rem; }
 
 /* Móvil en horizontal: resultado en una sola franja */
+/* Móviles pequeños: el resultado fijo ocupa menos */
+@media (max-height: 620px) and (max-width: 539px) {
+  .resultado { padding: .25rem 0 .375rem; font-size: 1rem; line-height: 1.3; }
+  .total { font-size: min(2.25rem, calc((100vw - 2rem) / (var(--largo, 11) * .58))); }
+}
 @media (max-height: 480px) and (min-width: 540px) {
   .resultado > div { max-width: 60rem; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 1.25rem; }
   .total { font-size: min(1.75rem, calc(45vw / (var(--largo, 11) * .58))); }
   .resultado { padding: .375rem 0; }
-  html { scroll-padding-top: 9rem; }
+  html { scroll-padding-top: 10rem; }
 }
 </style>
 </head>
@@ -135,6 +140,7 @@ footer { height: 2rem; }
     <div id="desglose">
       <p class="fila"><span><i class="muestra m-depositado"></i>Tu dinero</span> <b id="depositado"></b></p>
       <p class="fila"><span><i class="muestra m-intereses"></i>Intereses ganados</span> <b id="intereses"></b></p>
+      <p class="fila"><span>Tras retención (19 %)</span> <b id="limpio"></b></p>
       <p class="fila tasas"><span>TIN <b id="tin"></b></span> <span>TAE <b id="tae"></b></span></p>
     </div>
   </div>
@@ -144,7 +150,15 @@ footer { height: 2rem; }
 <main>
   <form id="datos" autocomplete="off" novalidate></form>
 
-  <p class="aviso"><b>No incluye impuestos, comisiones ni inflación.</b> <span id="supuesto"></span> El interés lo pones tú: míralo en la oferta de tu banco.</p>
+  <p class="aviso"><b>La cifra grande no incluye impuestos, comisiones ni inflación.</b> <span id="supuesto"></span> El interés lo pones tú: míralo en la oferta de tu banco.</p>
+
+  <section class="panel" id="hacienda">
+    <h2>Retención de Hacienda en Navarra</h2>
+    <p class="fila"><span>Te retienen (19 %)</span> <b id="h-retenido"></b></p>
+    <p class="fila"><span>Intereses limpios</span> <b id="h-neto"></b></p>
+    <p class="fila"><span>Total limpio</span> <b id="h-total"></b></p>
+    <p class="pista"><span id="h-nota"></span> Es un anticipo del IRPF: en la declaración de la renta puede tocarte pagar algo más o menos. Porcentaje de 2026.</p>
+  </section>
 
   <section class="panel" id="panel">
     <h2>Cómo crecen tus intereses</h2>
@@ -172,12 +186,16 @@ const $ = id => document.getElementById(id);
 // Depósito: interés simple con el TIN, cobrado todo al final del plazo.
 // Cuenta remunerada: interés compuesto, con TIN / 12 cada mes que se suma al saldo.
 // La TAE es el interés compuesto anual que da el mismo resultado en el mismo plazo, sin comisiones.
+// Retención sobre intereses en Navarra: artículo 73 del Reglamento del IRPF
+// (Decreto Foral 174/1999), texto vigente a 1 de enero de 2026. Revisar cada año.
+const RETENCION = 19;
 const MODOS = {
   deposito: {
     boton: 'Depósito', frase: 'recibirás',
     ayuda: 'Cobras todos los intereses al final del plazo.',
     supuesto: 'Supone que cobras todos los intereses al final. Si sacas el dinero antes de tiempo, el banco puede cobrarte una penalización.',
     pista: 'Los intereses se van sumando, pero los cobras al final.',
+    notaHacienda: 'El banco te la descuenta al pagarte los intereses.',
     crece: (tin, m) => tin / 100 * m / 12,
     aTae: (tin, meses) => ((1 + tin / 100 * meses / 12) ** (12 / meses) - 1) * 100,
     aTin: (tae, meses) => ((1 + tae / 100) ** (meses / 12) - 1) * 12 / meses * 100,
@@ -187,11 +205,20 @@ const MODOS = {
     ayuda: 'Interés compuesto: los intereses se suman a tu dinero cada mes y también generan intereses.',
     supuesto: 'Supone que cobras intereses cada mes, no los sacas y el interés no cambia. Algunas cuentas solo pagan hasta un límite de dinero o durante unos meses.',
     pista: 'Cada mes ganas un poco más que el anterior.',
+    notaHacienda: 'El banco te la descuenta cada mes, así que también se acumula algo menos de interés.',
     crece: (tin, m) => (1 + tin / 1200) ** m - 1,
     aTae: tin => ((1 + tin / 1200) ** 12 - 1) * 100,
     aTin: tae => ((1 + tae / 100) ** (1 / 12) - 1) * 1200,
   },
 };
+// En la cuenta se retiene cada mes: solo sigue generando intereses lo que queda limpio.
+// Por eso basta con hacer crecer el dinero al TIN menos la retención.
+function trasRetencion(capital, tin, meses, modo) {
+  const parte = 1 - RETENCION / 100;
+  const limpio = capital * MODOS[modo].crece(tin * parte, meses);
+  const retenido = centimos(limpio / parte - limpio), neto = centimos(limpio);
+  return { retenido, neto, total: centimos(capital + neto) };
+}
 function calcular(capital, tin, meses, modo) {
   const cada = meses <= 24 ? 1 : meses <= 60 ? 3 : 6; // Meses por barra, para que quepan en el móvil
   const filas = [];
@@ -301,10 +328,15 @@ function actualizar() {
   const tae = valido && tipo === 'TIN' ? M.aTae(v.interes, v.meses) : v.interes;
   filas = valido ? calcular(v.capital, tin, v.meses, modo) : [];
   const fin = filas[filas.length - 1];
-  $('panel').hidden = !valido;
+  $('panel').hidden = $('hacienda').hidden = !valido;
+  const h = valido ? trasRetencion(v.capital, tin, v.meses, modo) : null;
   if (valido) {
     $('frase').textContent = `En ${v.meses} ${v.meses === 1 ? 'mes' : 'meses'} ${M.frase}`;
     $('tabla').innerHTML = filas.map(f => `<tr><th scope="row">${f.mes}</th><td>${euros(f.intereses)}</td><td>${euros(f.total)}</td></tr>`).join('');
+    $('h-retenido').textContent = euros(h.retenido);
+    $('h-neto').textContent = euros(h.neto);
+    $('h-total').textContent = euros(h.total);
+    $('h-nota').textContent = M.notaHacienda;
     dibujar();
   } else if (fallos.length) {
     $('frase').textContent = 'Revisa: ' + fallos.join(', ');
@@ -317,6 +349,7 @@ function actualizar() {
   $('total').textContent = valido ? euros(fin.total) : cero;
   $('depositado').textContent = valido ? euros(v.capital) : cero;
   $('intereses').textContent = valido ? euros(fin.intereses) : cero;
+  $('limpio').textContent = valido ? euros(h.total) : cero;
   $('tin').textContent = valido ? porcentaje(tin) : '—';
   $('tae').textContent = valido ? porcentaje(tae) : '—';
   $('total').style.setProperty('--largo', Math.max(11, $('total').textContent.length));
@@ -324,7 +357,7 @@ function actualizar() {
   clearTimeout(temporizador);
   temporizador = setTimeout(() => {
     $('lector').textContent = valido
-      ? `${$('frase').textContent} ${euros(fin.total)}. Intereses: ${euros(fin.intereses)}. TIN: ${porcentaje(tin)}. TAE: ${porcentaje(tae)}.`
+      ? `${$('frase').textContent} ${euros(fin.total)}. Intereses: ${euros(fin.intereses)}. Tras la retención: ${euros(h.total)}. TIN: ${porcentaje(tin)}. TAE: ${porcentaje(tae)}.`
       : $('frase').textContent;
   }, 900);
 }
