@@ -129,8 +129,16 @@ summary .gris { font-weight: normal; }
 #lista-avisos li + li { margin-top: .375rem; }
 
 /* Bancos */
-.bancos { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: .75rem; background: var(--tarjeta); color: var(--azul); box-shadow: var(--sombra); }
-.bancos svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.bancos { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .125rem .75rem; margin-top: .75rem; padding: .875rem 1rem; text-align: left; box-shadow: var(--sombra); }
+.bancos svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.bancos b { display: block; font-size: 1.25rem; }
+.bancos #resumen-bancos { font-size: 1rem; font-weight: normal; }
+.bancos .flecha { width: 1.25rem; height: 1.25rem; stroke-width: 2.5; }
+@media (max-width: 360px) { .bancos { column-gap: .5rem; padding: .875rem .75rem; } .bancos svg { width: 1.75rem; } .bancos .flecha { width: 1rem; } }
+#mejores { grid-column: 1 / -1; display: flex; gap: .5rem; min-height: 2.5rem; margin-top: .625rem; }
+#mejores .logo { width: 2.5rem; height: 2.5rem; border: 0; border-radius: .625rem; font-size: .875rem; }
+#mejores[hidden] { display: none; }
+#mejores img { width: 1.875rem; height: 1.875rem; }
 body:has(dialog[open]) { overflow: hidden; }
 dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--fondo); color: var(--texto); overflow-y: auto; overscroll-behavior: contain; }
 .revisar { display: flex; align-items: center; justify-content: center; margin: .75rem 0 .5rem; text-align: center; text-decoration: none; }
@@ -191,7 +199,12 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
     <p class="fila"><span id="t-tae">TAE</span> <span id="r-tae"></span></p>
   </section>
 
-  <button type="button" class="accion bancos" id="ver-bancos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5ZM5.5 9.5V17M10 9.5V17M14 9.5V17M18.5 9.5V17M3 20h18"/></svg>Bancos</button>
+  <button type="button" class="accion bancos" id="ver-bancos">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5ZM5.5 9.5V17M10 9.5V17M14 9.5V17M18.5 9.5V17M3 20h18"/></svg>
+    <span><b>Ofertas bancos</b><span id="resumen-bancos">Depósitos y cuentas</span></span>
+    <svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+    <span id="mejores" aria-hidden="true"></span>
+  </button>
 
   <section class="tarjeta" id="comparacion" hidden>
     <h2>Comparación</h2>
@@ -249,7 +262,7 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
 </main>
 
 <dialog id="bancos" aria-labelledby="t-bancos">
-  <div class="barra"><div><h2 id="t-bancos">Bancos</h2><button type="button" id="cerrar">Cerrar</button></div></div>
+  <div class="barra"><div><h2 id="t-bancos">Ofertas bancos</h2><button type="button" id="cerrar">Cerrar</button></div></div>
   <div class="interior">
     <p id="comprobado" role="status"></p>
     <button type="button" class="discreto" id="recargar" hidden>Volver a intentarlo</button>
@@ -634,7 +647,7 @@ function marcarElegidas() {
 
 const vence = o => [o.hasta, o.fin].filter(Boolean).sort()[0]; // Lo que acabe antes: contratación o interés
 
-function pintarOferta({ b, o }, i, hoy) {
+function logoDe(b) {
   const logo = crear('span', 'logo');
   logo.setAttribute('aria-hidden', 'true');
   if (b.logo) {
@@ -646,6 +659,18 @@ function pintarOferta({ b, o }, i, hoy) {
     logo.style.background = b.color;
     logo.append(b.nombre.slice(0, 3));
   }
+  return logo;
+}
+// El botón de la calculadora: cuántas ofertas hay, la TAE más alta y los bancos de las mejores
+function pintarBoton(todas) {
+  const n = todas.length, bancos = [...new Set(todas.map(x => x.b))];
+  $('resumen-bancos').textContent = n ? `${n} ${n === 1 ? 'oferta' : 'ofertas'} · hasta ${formato(todas[0].o.tae)}\u00a0% TAE` : 'Depósitos y cuentas';
+  $('mejores').hidden = !n;
+  $('mejores').replaceChildren(...bancos.slice(0, 5).map(logoDe));
+}
+
+function pintarOferta({ b, o }, i, hoy) {
+  const logo = logoDe(b);
   const detalle = [o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos'].filter(Boolean).join(' · ');
   const dias = o.hasta && Math.round((new Date(o.hasta + 'T12:00') - new Date(hoy + 'T12:00')) / 864e5);
   const plazo = !o.hasta ? 'Sin fecha límite publicada para contratar'
@@ -675,7 +700,7 @@ function pintarOferta({ b, o }, i, hoy) {
 // Abre una sesión nueva de Claude Code con el encargo escrito. No envía ningún dato de la calculadora.
 $('revisar').href = 'https://claude.ai/code?' + new URLSearchParams({
   repositories: 'cupracar2025-design/Calculadora-ahorro',
-  prompt: 'Revisa las ofertas del menú «Bancos» siguiendo el apartado «Revisión de ofertas» de CLAUDE.md. '
+  prompt: 'Revisa las ofertas del menú «Ofertas bancos» siguiendo el apartado «Revisión de ofertas» de CLAUDE.md. '
     + 'Prepárame una petición (pull request) con los cambios y explícame en español sencillo qué ha cambiado y cómo aceptarla.',
 }).toString().replaceAll('+', '%20');
 
@@ -694,11 +719,13 @@ async function cargarBancos() {
       .sort((x, y) => y.o.tae - x.o.tae || !!x.o.nuevos - !!y.o.nuevos);
     $('lista-bancos').replaceChildren(...todas.map((x, i) => pintarOferta(x, i, hoy)));
     marcarElegidas();
+    pintarBoton(todas);
     $('criterio').textContent = `Solo salen las ofertas en vigor desde el ${formato(datos.minimo)}\u00a0% TAE, de mayor a menor.`;
     const dias = Math.floor((ahora - new Date(datos.comprobado + 'T00:00')) / 864e5);
     aviso.className = dias > 10 ? 'aviso error' : 'aviso';
     aviso.textContent = `Ofertas comprobadas el ${fecha(datos.comprobado)}.` + (dias > 10 ? ' Pueden haber cambiado: confírmalas en cada web.' : '');
   } catch {
+    pintarBoton([]);
     aviso.className = 'aviso error';
     $('recargar').hidden = false;
     aviso.textContent = 'No se han podido cargar las ofertas. Comprueba tu conexión y vuelve a intentarlo.';
@@ -724,8 +751,8 @@ $('ver-elegidas').addEventListener('click', () => {
 });
 $('cerrar').addEventListener('click', () => $('bancos').close());
 $('recargar').addEventListener('click', () => { $('bancos').scrollTop = 0; cargarBancos(); });
-// Al volver a la app con el menú abierto, se cargan otra vez
-document.addEventListener('visibilitychange', () => { if (!document.hidden && $('bancos').open) cargarBancos(); });
+// Al volver a la app se cargan otra vez
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarBancos(); });
 function abrirOferta(i) {
   activa = i;
   cargar();
@@ -779,6 +806,7 @@ for (const [id, c] of Object.entries(CAMPOS)) {
 }
 new IntersectionObserver(([x]) => $('mini').classList.toggle('visible', !x.isIntersecting && x.boundingClientRect.top < 0)).observe($('total'));
 cargar();
+cargarBancos();
 </script>
 </body>
 </html>
