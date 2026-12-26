@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Impide cualquier conexión externa -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
+<!-- Solo puede leer archivos de esta misma web, como ofertas.json -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; connect-src 'self'">
 <meta name="description" content="Calcula cuánto dinero tendrás con un depósito a plazo fijo o una cuenta remunerada, y compara ofertas.">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="apple-touch-icon.png">
@@ -124,6 +124,36 @@ summary .gris { font-weight: normal; }
 #orden .nombre { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; font-weight: bold; color: var(--azul); }
 #orden .gana { font-weight: bold; color: var(--verde); white-space: nowrap; margin-left: auto; }
 #orden .gris { flex-basis: 100%; }
+/* Bancos */
+.bancos { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: .75rem; background: var(--tarjeta); color: var(--azul); box-shadow: var(--sombra); }
+.bancos svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+body:has(dialog[open]) { overflow: hidden; }
+dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0 0 2rem; border: 0; background: var(--fondo); color: var(--texto); overflow-y: auto; overscroll-behavior: contain; }
+.revisar { display: flex; align-items: center; justify-content: center; margin: .75rem 0 .5rem; text-align: center; text-decoration: none; }
+.barra { position: sticky; top: 0; z-index: 1; background: var(--marino); color: #fff; }
+.barra div { max-width: 34rem; margin: 0 auto; padding: .375rem .5rem .375rem 1rem; display: flex; align-items: center; justify-content: space-between; }
+.barra h2 { margin: 0; }
+.barra button { min-height: 3rem; padding: 0 .75rem; border: 0; background: none; color: #fff; font-weight: bold; }
+.barra button:focus-visible { outline-color: #fff; }
+.interior { max-width: 34rem; margin: 0 auto; padding: 1rem 1rem 0; }
+.interior > p + p { margin-top: .5rem; }
+.aviso { font-weight: bold; }
+.banco { display: flex; align-items: center; gap: .75rem; }
+.banco h3 { margin: 0; font-size: 1.1875rem; }
+.logo { flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: .75rem; background: #fff; border: 1px solid var(--linea); overflow: hidden; color: #fff; font-weight: bold; font-size: 1rem; }
+.logo img { width: 2.25rem; height: 2.25rem; object-fit: contain; }
+.banco > div { flex: 1; min-width: 0; }
+.banco .tasa { font-weight: bold; font-size: 1.1875rem; text-align: right; line-height: 1.2; }
+.banco .tasa span { display: block; font-size: 1rem; font-weight: normal; color: var(--gris); }
+#lista-bancos .gris, .plazo, .motivo { margin-top: .375rem; }
+.plazo { font-weight: bold; font-size: 1rem; }
+.primera { width: fit-content; margin-bottom: .625rem; padding: .2rem .75rem; border-radius: 1rem; background: var(--marino); color: #fff; font-weight: bold; font-size: 1rem; }
+.mas h4 { margin: .5rem 0 0; font-size: 1rem; }
+.mas ul { list-style: none; margin: .25rem 0 0; padding: 0; font-size: 1rem; }
+.mas li { position: relative; padding: .125rem 0 .125rem 1.5rem; }
+.mas li::before { content: "+"; position: absolute; left: .25rem; font-weight: bold; color: var(--gris); }
+.mas .contras li::before { content: "−"; }
+.enlace { display: flex; align-items: center; justify-content: center; min-height: 3rem; margin-top: .625rem; padding: .25rem .75rem; border-radius: .6875rem; background: var(--azul-suave); color: var(--azul); font-weight: bold; text-align: center; text-decoration: none; }
 .nota { margin-top: 1rem; }
 .nota p + p { margin-top: .5rem; }
 
@@ -151,6 +181,8 @@ summary .gris { font-weight: normal; }
     <p class="fila tasas"><span>TIN</span> <span id="r-tin"></span></p>
     <p class="fila"><span id="t-tae">TAE</span> <span id="r-tae"></span></p>
   </section>
+
+  <button type="button" class="accion bancos" id="ver-bancos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5ZM5.5 9.5V17M10 9.5V17M14 9.5V17M18.5 9.5V17M3 20h18"/></svg>Bancos</button>
 
   <section class="tarjeta" id="comparacion" hidden>
     <h2>Comparación</h2>
@@ -201,6 +233,18 @@ summary .gris { font-weight: normal; }
     <p>Cálculo orientativo. El banco puede contar días en lugar de meses.</p>
   </div>
 </main>
+
+<dialog id="bancos" aria-labelledby="t-bancos">
+  <div class="barra"><div><h2 id="t-bancos">Bancos</h2><button type="button" id="cerrar">Cerrar</button></div></div>
+  <div class="interior">
+    <p id="comprobado" role="status"></p>
+    <button type="button" class="discreto" id="recargar" hidden>Volver a intentarlo</button>
+    <a class="accion revisar" id="revisar" target="_blank" rel="noopener noreferrer">Actualizar ofertas con Claude</a>
+    <p class="gris">Se abre Claude con el encargo escrito: pulsa enviar. Cuando acabe, acepta los cambios en GitHub.</p>
+    <p class="gris"><span id="criterio"></span> La primera no siempre es la mejor para ti: mira las condiciones y confírmalas en la web del banco antes de contratar. No es una recomendación ni publicidad.</p>
+    <div id="lista-bancos"></div>
+  </div>
+</dialog>
 
 <script>
 'use strict';
@@ -496,7 +540,88 @@ function pintarComparacion(todas) {
   }));
 }
 
+/* ---------- Bancos ---------- */
+const crear = (etiqueta, clase, ...hijos) => {
+  const e = document.createElement(etiqueta);
+  if (clase) e.className = clase;
+  e.append(...hijos); // Texto siempre como texto, nunca como HTML
+  return e;
+};
+const fecha = iso => new Date(iso + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const vence = o => [o.hasta, o.fin].filter(Boolean).sort()[0]; // Lo que acabe antes: contratación o interés
+
+function pintarOferta({ b, o }, i, hoy) {
+  const logo = crear('span', 'logo');
+  logo.setAttribute('aria-hidden', 'true');
+  if (b.logo) {
+    const img = crear('img');
+    img.src = 'logos/' + b.logo;
+    img.alt = '';
+    logo.append(img);
+  } else {
+    logo.style.background = b.color;
+    logo.append(b.nombre.slice(0, 3));
+  }
+  const detalle = [o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos'].filter(Boolean).join(' · ');
+  const dias = o.hasta && Math.round((new Date(o.hasta + 'T12:00') - new Date(hoy + 'T12:00')) / 864e5);
+  const plazo = !o.hasta ? 'Sin fecha límite publicada para contratar'
+    : `Contratar hasta el ${fecha(o.hasta)}` + (dias > 7 ? '' : dias > 1 ? ` (quedan ${dias} días)` : dias ? ' (acaba mañana)' : ' (acaba hoy)');
+  const puntos = (clase, titulo, lista) => [crear('h4', '', titulo), crear('ul', clase, ...lista.map(t => crear('li', '', t)))];
+  const mas = crear('details', 'mas', crear('summary', '', 'Pros y contras'),
+    ...(i ? [crear('p', '', o.porque || '')] : []), ...puntos('pros', 'Pros', o.pros || []), ...puntos('contras', 'Contras', o.contras || []));
+  mas.open = !i;
+  const a = crear('a', 'enlace', 'Ver en la web de ' + b.nombre);
+  if (/^https:\/\//.test(o.url)) a.href = o.url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.setAttribute('aria-label', `Ver ${o.producto} en la web de ${b.nombre}`);
+  return crear('article', 'tarjeta', ...(i ? [] : [crear('p', 'primera', 'La TAE más alta ahora')]),
+    crear('div', 'banco', logo, crear('div', '', crear('h3', '', b.nombre), crear('p', '', o.producto)),
+      crear('p', 'tasa', porcentaje(o.tae), crear('span', '', ' TAE'))),
+    ...(i ? [] : [crear('p', 'motivo', o.porque || '')]),
+    crear('p', 'plazo', plazo), ...(detalle ? [crear('p', 'gris', detalle)] : []),
+    crear('p', 'gris', o.condiciones), mas, a);
+}
+
+// Abre una sesión nueva de Claude Code con el encargo escrito. No envía ningún dato de la calculadora.
+$('revisar').href = 'https://claude.ai/code?' + new URLSearchParams({
+  repositories: 'cupracar2025-design/Calculadora-ahorro',
+  prompt: 'Revisa las ofertas del menú «Bancos» siguiendo el apartado «Revisión de ofertas» de CLAUDE.md. '
+    + 'Prepárame una petición (pull request) con los cambios y explícame en español sencillo qué ha cambiado y cómo aceptarla.',
+}).toString().replaceAll('+', '%20');
+
+async function cargarBancos() {
+  $('recargar').hidden = true;
+  const aviso = $('comprobado');
+  aviso.className = '';
+  aviso.textContent = 'Cargando ofertas…';
+  try {
+    const respuesta = await fetch('ofertas.json', { cache: 'no-store' });
+    if (!respuesta.ok) throw new Error(respuesta.status);
+    const datos = await respuesta.json(), ahora = new Date(), hoy = ahora.toLocaleDateString('sv-SE'); // AAAA-MM-DD
+    // Solo las vigentes que llegan al mínimo, de mayor a menor TAE; si empatan, antes las que valen para todos
+    const todas = datos.bancos.flatMap(b => b.ofertas.map(o => ({ b, o })))
+      .filter(({ o }) => o.tae >= datos.minimo && !(vence(o) < hoy))
+      .sort((x, y) => y.o.tae - x.o.tae || !!x.o.nuevos - !!y.o.nuevos);
+    $('lista-bancos').replaceChildren(...todas.map((x, i) => pintarOferta(x, i, hoy)));
+    $('criterio').textContent = `Solo salen las ofertas en vigor desde el ${formato(datos.minimo)}\u00a0% TAE, de mayor a menor.`;
+    const dias = Math.floor((ahora - new Date(datos.comprobado + 'T00:00')) / 864e5);
+    aviso.className = dias > 10 ? 'aviso error' : 'aviso';
+    aviso.textContent = `Ofertas comprobadas el ${fecha(datos.comprobado)}.` + (dias > 10 ? ' Pueden haber cambiado: confírmalas en cada web.' : '');
+  } catch {
+    aviso.className = 'aviso error';
+    $('recargar').hidden = false;
+    aviso.textContent = 'No se han podido cargar las ofertas. Comprueba tu conexión y vuelve a intentarlo.';
+  }
+}
+
 /* ---------- Eventos ---------- */
+$('ver-bancos').addEventListener('click', () => { $('bancos').showModal(); $('bancos').scrollTop = 0; cargarBancos(); });
+$('cerrar').addEventListener('click', () => $('bancos').close());
+$('recargar').addEventListener('click', () => { $('bancos').scrollTop = 0; cargarBancos(); });
+// Al volver a la app con el menú abierto, se cargan otra vez
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('bancos').open) cargarBancos(); });
 function abrirOferta(i) {
   activa = i;
   cargar();
@@ -510,6 +635,7 @@ document.querySelector('main').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const o = ofertas[activa], d = b.dataset;
+  if (b.id === 'ver-bancos') return;
   if (d.oferta) return abrirOferta(+d.oferta);
   if (d.producto) o.producto = d.producto;
   else if (d.tipo) o.tipo = d.tipo; // La cifra escrita no cambia: cambia lo que significa

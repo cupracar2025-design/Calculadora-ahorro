@@ -4,13 +4,29 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 
 ## Normas
 - Todo en español y pensado para el iPhone: clara, letra grande (Arial), zonas de toque de al menos 48 px y resultado siempre visible (completo arriba, reducido al bajar).
-- Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo va `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia).
+- Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo van `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia), `ofertas.json` y la carpeta `logos/`.
 - Todo empieza vacío, salvo la retención (19 %). Las cifras se escriben con el teclado: sin botones − y +.
 - Colores: tarjeta principal #042C53, fondo #EEF2F7, azul #185FA5 para lo que se toca, verde solo para la ganancia, gris para lo secundario. Modo claro y oscuro.
-- No guardar datos. No incluir ofertas de bancos ni tipos reales: los pone el usuario.
+- No guardar datos. En la calculadora los tipos los pone el usuario; las ofertas reales van solo en el menú «Bancos».
 - No añadir gráficos, inflación, aportaciones mensuales, comisiones, registro ni publicidad.
 - No cambiar fórmulas ni quitar funciones sin preguntar.
 - Mantener los avisos: el total descuenta la retención, pero no el impuesto final, comisiones ni inflación; cálculo orientativo.
+
+## Menú «Bancos»
+- Las ofertas están en `ofertas.json`; la app lo lee cada vez que se abre el menú. Todas en una sola lista, de mayor a menor TAE, sin publicidad ni recomendaciones.
+- Solo se muestran las ofertas que llegan a `minimo` (2 % TAE) y no han caducado. Los demás bancos siguen en el archivo: hay que revisarlos también, y volverán a salir solos cuando mejoren.
+- Solo cifras leídas en la web o los documentos oficiales de cada banco, nunca en comparadores. Si no se pueden comprobar, decirlo en `condiciones`.
+- `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); si no se publica, no ponerlo. `fin` es el último día en que se cobra ese interés. Pasado cualquiera de los dos, la oferta deja de salir. `nuevos`: solo clientes nuevos.
+- En cada revisión se analizan todos los bancos y todas sus ofertas, y cada oferta que se muestra lleva `porque` (por qué destaca, en una frase), `pros` y `contras`, breves y sacados de la web del banco: límites, requisitos, qué pasa al cancelar y garantía. Si una oferta cambia, revisar también las frases que la comparan con las demás.
+- El enlace lleva a la página del producto. Los logotipos son los oficiales; sin logotipo se muestran las iniciales con `color`.
+
+## Revisión de ofertas
+La pide el usuario con el botón «Actualizar ofertas con Claude» del menú. No hay revisiones automáticas.
+1. Partir de la última versión de `main`. Abrir la web oficial de **todos** los bancos de `ofertas.json`, también los que no se muestran, y mirar todos sus depósitos y cuentas, no solo los ya apuntados. Buscar también bancos nuevos con buenas ofertas y proponerlos sin añadirlos.
+2. Actualizar cada oferta: TAE, TIN, fecha límite para contratar, condiciones, por qué destaca, pros y contras. Quitar las que ya no existan.
+3. Si una web no deja entrar o la cifra es dudosa, no inventar nada ni usar comparadores: dejar el dato anterior, escribir en `condiciones` de qué fecha es y decírselo al usuario.
+4. Cambiar `comprobado` a la fecha de la revisión. Comprobar que el menú se abre, que está ordenado y que los enlaces funcionan.
+5. Preparar una petición para que el usuario la acepte: no publicar directamente. Resumir en una tabla qué sube, qué baja, qué entra, qué sale, qué caduca pronto y qué no se pudo comprobar.
 
 ## Cálculo
 - Mes a mes: interés = saldo remunerado × TIN / 12. Plazo de 1 a 120 meses.
