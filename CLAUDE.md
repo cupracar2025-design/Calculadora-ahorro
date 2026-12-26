@@ -8,7 +8,7 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - Todo empieza vacío, salvo la retención (19 %). Las cifras se escriben con el teclado: sin botones − y +.
 - Colores: tarjeta principal #042C53, fondo #EEF2F7, azul #185FA5 para lo que se toca, verde solo para la ganancia, gris para lo secundario. Modo claro y oscuro.
 - No guardar datos. No incluir ofertas de bancos ni tipos reales: los pone el usuario.
-- No añadir gráficos nuevos, inflación, aportaciones mensuales, comisiones, registro ni publicidad.
+- No añadir gráficos, inflación, aportaciones mensuales, comisiones, registro ni publicidad.
 - No cambiar fórmulas ni quitar funciones sin preguntar.
 - Mantener los avisos: el total descuenta la retención, pero no el impuesto final, comisiones ni inflación; cálculo orientativo.
 

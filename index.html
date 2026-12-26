@@ -127,18 +127,6 @@ summary .gris { font-weight: normal; }
 .nota { margin-top: 1rem; }
 .nota p + p { margin-top: .5rem; }
 
-/* Evolución */
-.grafico { touch-action: pan-y; cursor: pointer; }
-.grafico svg { display: block; width: 100%; height: 220px; overflow: visible; }
-.grafico text { font: 14px Arial, Helvetica, sans-serif; fill: var(--gris); }
-.rejilla { stroke: var(--linea); }
-.barra path { fill: var(--azul); opacity: .45; }
-.barra.activa path { opacity: 1; }
-table { width: 100%; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums; margin-top: .5rem; }
-th, td { padding: .5rem .125rem; text-align: right; border-top: 1px solid var(--linea); white-space: nowrap; }
-th:first-child { text-align: left; }
-.desliza { overflow-x: auto; }
-
 @keyframes cambio { from { opacity: .35; transform: translateY(.25rem); } }
 .cambia { animation: cambio .25s ease-out; }
 @media (prefers-reduced-motion: reduce) {
@@ -207,17 +195,6 @@ th:first-child { text-align: left; }
     <button type="button" class="discreto" id="borrar">Borrar todo</button>
   </form>
 
-  <details class="tarjeta plegable" id="evolucion" hidden>
-    <summary>Ver cómo crecen los intereses</summary>
-    <p class="fila"><b id="d-mes"></b> <span id="d-intereses"></span></p>
-    <div class="grafico" id="grafico" tabindex="0" role="slider" aria-label="Mes del gráfico" aria-valuemin="1"></div>
-    <p class="gris">Intereses brutos acumulados. Toca una barra para ver ese mes.</p>
-    <div class="desliza"><table>
-      <thead><tr><th scope="col">Mes</th><th scope="col">Brutos</th><th scope="col">Netos</th></tr></thead>
-      <tbody id="tabla"></tbody>
-    </table></div>
-  </details>
-
   <div class="gris nota">
     <p id="supuesto"></p>
     <p><b>El total ya descuenta la retención, pero no incluye el impuesto final, comisiones ni inflación.</b></p>
@@ -237,7 +214,7 @@ const aTin = (tae, m) => ((1 + tae / 100) ** (m / 12) - 1) * 12 / m * 100;
 // Mes a mes. tramos: [{ hasta, tin }]. m: meses entre pagos. Si el plazo acaba a mitad de periodo, se paga lo acumulado.
 function simular({ cuenta, capital, meses, m, tramos, maximo = Infinity, retencion }) {
   let saldo = capital, pendiente = 0, bruto = 0, neto = 0;
-  const filas = [], pagos = [];
+  const pagos = [];
   for (let mes = 1; mes <= meses; mes++) {
     const { tin } = tramos.find(t => mes <= t.hasta);
     pendiente += Math.min(saldo, maximo) * tin / 100 / 12;
@@ -249,9 +226,8 @@ function simular({ cuenta, capital, meses, m, tramos, maximo = Infinity, retenci
       if (cuenta) saldo += limpio; // En el depósito no se reinvierte
       pendiente = 0;
     }
-    filas.push({ mes, bruto: bruto + pendiente, neto: neto + pendiente * (1 - retencion / 100) });
   }
-  return { bruto, neto, filas, pagos };
+  return { bruto, neto, pagos };
 }
 
 // Interés anual compuesto equivalente a toda la operación, antes de la retención.
@@ -360,7 +336,7 @@ function evaluar(o) {
   const datos = { cuenta: o.producto === 'cuenta', capital: v.capital, meses: v.meses, m, tramos, maximo: v.maximo, retencion: v.retencion };
   const s = simular(datos), media = cambia || v.maximo !== undefined;
   return Object.assign(r, cuadrar(v.capital, s.bruto, s.neto), {
-    valido: true, filas: s.filas, media, tines: tramos.map(t => t.tin),
+    valido: true, media, tines: tramos.map(t => t.tin),
     tae: media ? taeMedia(datos) : o.tipo === 'TAE' ? v.interes : aTae(v.interes, m),
   });
 }
@@ -395,7 +371,7 @@ function cargar() {
 }
 
 /* ---------- Resultado ---------- */
-let filas = [], elegido = Infinity, temporizador;
+let temporizador;
 
 function actualizar() {
   const o = ofertas[activa], todas = ofertas.map(evaluar), r = todas[activa], { v, errores } = r;
@@ -454,19 +430,6 @@ function actualizar() {
   $('r-tae').textContent = r.valido ? porcentaje(r.tae) : '—';
 
   pintarComparacion(todas);
-
-  // Evolución: como mucho 24 barras
-  $('evolucion').hidden = !r.valido;
-  filas = [];
-  if (r.valido) {
-    const cada = v.meses <= 24 ? 1 : v.meses <= 60 ? 3 : 6;
-    filas = r.filas.filter(f => f.mes % cada === 0 || f.mes === v.meses).map(f => {
-      const c = cuadrar(v.capital, f.bruto, f.neto);
-      return { mes: f.mes, bruto: c.bruto, neto: c.neto };
-    });
-    $('tabla').innerHTML = filas.map(f => `<tr><th scope="row">${f.mes}</th><td>${euros(f.bruto)}</td><td>${euros(f.neto)}</td></tr>`).join('');
-    dibujar();
-  }
 
   clearTimeout(temporizador);
   temporizador = setTimeout(() => {
@@ -533,48 +496,6 @@ function pintarComparacion(todas) {
   }));
 }
 
-/* ---------- Gráfico ---------- */
-const ALTO = 220, ARRIBA = 12, ABAJO = 26;
-let zona = { x: 0, ancho: 1 };
-const corto = n => n >= 1e6 ? formato(n / 1e6, 2) + ' M€' : n >= 1e4 ? formato(n / 1e3, 1) + ' mil €' : formato(n, 2) + ' €';
-
-function dibujar() {
-  const ancho = $('grafico').clientWidth;
-  if (!ancho || !filas.length) return;
-  const max = filas[filas.length - 1].bruto;
-  const minimo = (max || 1) / 3, base = 10 ** Math.floor(Math.log10(minimo));
-  const paso = [1, 2, 2.5, 5, 10].find(k => k * base >= minimo) * base;
-  const marcas = max ? Array.from({ length: Math.ceil(max / paso - 1e-9) + 1 }, (_, i) => i * paso) : [0];
-  const tope = marcas[marcas.length - 1] || 1;
-  const izq = Math.max(...marcas.map(k => corto(k).length)) * 7.6 + 8;
-  const y = n => ARRIBA + (ALTO - ARRIBA - ABAJO) * (1 - n / tope), suelo = y(0);
-  const col = (ancho - izq) / filas.length, grosor = Math.min(28, Math.max(2, col - Math.max(1.5, col * .25)));
-  zona = { x: izq, ancho: ancho - izq };
-  let s = marcas.map(k => `<line class="rejilla" x1="${izq}" x2="${ancho}" y1="${y(k)}" y2="${y(k)}"/><text x="${izq - 6}" y="${y(k) + 5}" text-anchor="end">${corto(k)}</text>`).join('');
-  const salto = [1, 2, 3, 4, 6].find(k => k * col >= 28) || 6;
-  filas.forEach((f, i) => {
-    const cx = izq + col * (i + .5), x = cx - grosor / 2, alto = suelo - y(f.bruto), r = Math.min(4, grosor / 2, alto);
-    s += `<g class="barra" data-mes="${f.mes}"><path d="M${x} ${suelo}V${suelo - alto + r}q0 ${-r} ${r} ${-r}H${x + grosor - r}q${r} 0 ${r} ${r}V${suelo}Z"/></g>`;
-    if ((filas.length - 1 - i) % salto === 0) s += `<text x="${cx}" y="${ALTO - 6}" text-anchor="middle">${f.mes}</text>`;
-  });
-  $('grafico').innerHTML = `<svg viewBox="0 0 ${ancho} ${ALTO}" aria-hidden="true">${s}</svg>`;
-  elegir(elegido);
-}
-
-// «elegido» es el número de barra. Si es la última, lo sigue siendo al cambiar el plazo.
-function elegir(barra) {
-  const n = filas.length;
-  if (!n) return;
-  elegido = barra >= n ? Infinity : Math.max(1, barra);
-  const actual = Math.min(elegido, n), f = filas[actual - 1], a = $('grafico');
-  $('d-mes').textContent = 'Mes ' + f.mes;
-  $('d-intereses').textContent = euros(f.bruto);
-  for (const g of document.querySelectorAll('.barra')) g.classList.toggle('activa', +g.dataset.mes === f.mes);
-  a.setAttribute('aria-valuemax', n);
-  a.setAttribute('aria-valuenow', actual);
-  a.setAttribute('aria-valuetext', `Mes ${f.mes}: ${euros(f.bruto)} de intereses brutos.`);
-}
-
 /* ---------- Eventos ---------- */
 function abrirOferta(i) {
   activa = i;
@@ -604,8 +525,7 @@ document.querySelector('main').addEventListener('click', e => {
     comun = comunes();
     ofertas = [nuevaOferta('deposito')];
     activa = 0;
-    elegido = Infinity;
-    $('opciones').open = $('evolucion').open = false;
+    $('opciones').open = false;
     cargar();
     return scrollTo(0, 0);
   }
@@ -626,21 +546,6 @@ for (const [id, c] of Object.entries(CAMPOS)) {
     ajustar(campo);
   });
 }
-const tocar = e => {
-  const x = e.clientX - $('grafico').getBoundingClientRect().left - zona.x;
-  elegir(Math.min(filas.length, Math.floor(x / zona.ancho * filas.length) + 1));
-};
-$('grafico').addEventListener('pointerdown', tocar);
-$('grafico').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) tocar(e); });
-$('grafico').addEventListener('keydown', e => {
-  const n = filas.length, a = Math.min(elegido, n);
-  const destino = { ArrowLeft: a - 1, ArrowDown: a - 1, ArrowRight: a + 1, ArrowUp: a + 1, Home: 1, End: n }[e.key];
-  if (destino === undefined) return;
-  e.preventDefault();
-  elegir(destino);
-});
-$('evolucion').addEventListener('toggle', dibujar);
-addEventListener('resize', dibujar);
 new IntersectionObserver(([x]) => $('mini').classList.toggle('visible', !x.isIntersecting && x.boundingClientRect.top < 0)).observe($('total'));
 cargar();
 </script>
