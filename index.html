@@ -144,7 +144,14 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
 .banco > div { flex: 1; min-width: 0; }
 .banco .tasa { font-weight: bold; font-size: 1.1875rem; text-align: right; line-height: 1.2; }
 .banco .tasa span { display: block; font-size: 1rem; font-weight: normal; color: var(--gris); }
-#lista-bancos .gris { margin-top: .375rem; }
+#lista-bancos .gris, .plazo, .motivo { margin-top: .375rem; }
+.plazo { font-weight: bold; font-size: 1rem; }
+.primera { width: fit-content; margin-bottom: .625rem; padding: .2rem .75rem; border-radius: 1rem; background: var(--marino); color: #fff; font-weight: bold; font-size: 1rem; }
+.mas h4 { margin: .5rem 0 0; font-size: 1rem; }
+.mas ul { list-style: none; margin: .25rem 0 0; padding: 0; font-size: 1rem; }
+.mas li { position: relative; padding: .125rem 0 .125rem 1.5rem; }
+.mas li::before { content: "+"; position: absolute; left: .25rem; font-weight: bold; color: var(--gris); }
+.mas .contras li::before { content: "−"; }
 .enlace { display: flex; align-items: center; justify-content: center; min-height: 3rem; margin-top: .625rem; padding: .25rem .75rem; border-radius: .6875rem; background: var(--azul-suave); color: var(--azul); font-weight: bold; text-align: center; text-decoration: none; }
 .nota { margin-top: 1rem; }
 .nota p + p { margin-top: .5rem; }
@@ -539,7 +546,9 @@ const crear = (etiqueta, clase, ...hijos) => {
 };
 const fecha = iso => new Date(iso + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
-function pintarOferta({ b, o }) {
+const vence = o => [o.hasta, o.fin].filter(Boolean).sort()[0]; // Lo que acabe antes: contratación o interés
+
+function pintarOferta({ b, o }, i, hoy) {
   const logo = crear('span', 'logo');
   logo.setAttribute('aria-hidden', 'true');
   if (b.logo) {
@@ -551,18 +560,25 @@ function pintarOferta({ b, o }) {
     logo.style.background = b.color;
     logo.append(b.nombre.slice(0, 3));
   }
-  const detalle = [o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos',
-    o.hasta && `Hasta el ${fecha(o.hasta)}`].filter(Boolean).join(' · ');
+  const detalle = [o.tin !== undefined && `TIN ${formato(o.tin, 3, 2)}\u00a0%`, o.nuevos && 'Solo clientes nuevos'].filter(Boolean).join(' · ');
+  const dias = o.hasta && Math.round((new Date(o.hasta + 'T12:00') - new Date(hoy + 'T12:00')) / 864e5);
+  const plazo = !o.hasta ? 'Sin fecha límite publicada para contratar'
+    : `Contratar hasta el ${fecha(o.hasta)}` + (dias > 7 ? '' : dias > 1 ? ` (quedan ${dias} días)` : dias ? ' (acaba mañana)' : ' (acaba hoy)');
+  const puntos = (clase, titulo, lista) => [crear('h4', '', titulo), crear('ul', clase, ...lista.map(t => crear('li', '', t)))];
+  const mas = crear('details', 'mas', crear('summary', '', 'Pros y contras'),
+    ...(i ? [crear('p', '', o.porque || '')] : []), ...puntos('pros', 'Pros', o.pros || []), ...puntos('contras', 'Contras', o.contras || []));
+  mas.open = !i;
   const a = crear('a', 'enlace', 'Ver en la web de ' + b.nombre);
   if (/^https:\/\//.test(o.url)) a.href = o.url;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.setAttribute('aria-label', `Ver ${o.producto} en la web de ${b.nombre}`);
-  return crear('article', 'tarjeta',
+  return crear('article', 'tarjeta', ...(i ? [] : [crear('p', 'primera', 'La TAE más alta ahora')]),
     crear('div', 'banco', logo, crear('div', '', crear('h3', '', b.nombre), crear('p', '', o.producto)),
       crear('p', 'tasa', porcentaje(o.tae), crear('span', '', ' TAE'))),
-    ...(detalle ? [crear('p', 'gris', detalle)] : []),
-    crear('p', 'gris', o.condiciones), a);
+    ...(i ? [] : [crear('p', 'motivo', o.porque || '')]),
+    crear('p', 'plazo', plazo), ...(detalle ? [crear('p', 'gris', detalle)] : []),
+    crear('p', 'gris', o.condiciones), mas, a);
 }
 
 async function cargarBancos() {
@@ -575,9 +591,9 @@ async function cargarBancos() {
     const datos = await respuesta.json(), ahora = new Date(), hoy = ahora.toLocaleDateString('sv-SE'); // AAAA-MM-DD
     // Solo las vigentes que llegan al mínimo, de mayor a menor TAE; si empatan, antes las que valen para todos
     const todas = datos.bancos.flatMap(b => b.ofertas.map(o => ({ b, o })))
-      .filter(({ o }) => o.tae >= datos.minimo && !(o.hasta < hoy))
+      .filter(({ o }) => o.tae >= datos.minimo && !(vence(o) < hoy))
       .sort((x, y) => y.o.tae - x.o.tae || !!x.o.nuevos - !!y.o.nuevos);
-    $('lista-bancos').replaceChildren(...todas.map(pintarOferta));
+    $('lista-bancos').replaceChildren(...todas.map((x, i) => pintarOferta(x, i, hoy)));
     $('criterio').textContent = `Solo salen las ofertas en vigor desde el ${formato(datos.minimo)}\u00a0% TAE, de mayor a menor.`;
     const dias = Math.floor((ahora - new Date(datos.comprobado + 'T00:00')) / 864e5);
     aviso.className = dias > 10 ? 'aviso error' : 'aviso';

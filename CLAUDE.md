@@ -16,7 +16,8 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - Las ofertas están en `ofertas.json`; la app lo lee cada vez que se abre el menú. Todas en una sola lista, de mayor a menor TAE, sin publicidad ni recomendaciones.
 - Solo se muestran las ofertas que llegan a `minimo` (2 % TAE) y no han caducado. Los demás bancos siguen en el archivo: hay que revisarlos también, y volverán a salir solos cuando mejoren.
 - Solo cifras leídas en la web o los documentos oficiales de cada banco, nunca en comparadores. Si no se pueden comprobar, decirlo en `condiciones`.
-- `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); pasado ese día deja de salir. `nuevos`: solo clientes nuevos.
+- `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); si no se publica, no ponerlo. `fin` es el último día en que se cobra ese interés. Pasado cualquiera de los dos, la oferta deja de salir. `nuevos`: solo clientes nuevos.
+- En cada revisión se analizan todos los bancos y todas sus ofertas, y cada oferta que se muestra lleva `porque` (por qué destaca, en una frase), `pros` y `contras`, breves y sacados de la web del banco: límites, requisitos, qué pasa al cancelar y garantía. Si una oferta cambia, revisar también las frases que la comparan con las demás.
 - El enlace lleva a la página del producto. Los logotipos son los oficiales; sin logotipo se muestran las iniciales con `color`.
 
 ## Cálculo
