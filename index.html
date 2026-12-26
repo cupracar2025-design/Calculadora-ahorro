@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Impide cualquier conexión externa -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
 <meta name="description" content="Calcula cuánto dinero recibirás al terminar un depósito bancario a plazo fijo.">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" href="data:,">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Depósitos">
 <title>Calculadora de depósitos</title>
 <style>
 :root {
@@ -25,7 +27,7 @@
   }
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 12rem; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 14rem; }
 body {
   margin: 0; background: var(--fondo); color: var(--texto);
   font: 1.125rem/1.4 Arial, Helvetica, sans-serif;
@@ -53,6 +55,8 @@ p { margin: 0; }
 .m-depositado { background: var(--depositado); }
 .m-intereses { background: var(--intereses); }
 
+.tasas { margin-top: .25rem; padding-top: .25rem; border-top: 1px solid var(--rejilla); }
+
 /* Datos */
 .campo { margin-top: 1rem; }
 .campo label { display: block; font-weight: bold; margin-bottom: .25rem; }
@@ -79,6 +83,7 @@ p { margin: 0; }
 .mal .caja { border-color: var(--error); }
 .error { color: var(--error); font-weight: bold; margin-top: .25rem; }
 .ayuda { color: var(--suave); font-size: 1rem; margin-top: .25rem; }
+#campo-interes .rapidos { margin: 0 0 .5rem; }
 .rapidos { display: flex; gap: .5rem; margin-top: .5rem; }
 .rapidos button, .borrar {
   flex: 1; min-width: 0; min-height: 3rem; padding: 0 .25rem; border: 2px solid var(--borde); border-radius: .75rem;
@@ -113,7 +118,7 @@ footer { height: 2rem; }
   .resultado > div { max-width: 60rem; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 1.25rem; }
   .total { font-size: min(1.75rem, calc(45vw / (var(--largo, 11) * .58))); }
   .resultado { padding: .375rem 0; }
-  html { scroll-padding-top: 8rem; }
+  html { scroll-padding-top: 9rem; }
 }
 </style>
 </head>
@@ -127,6 +132,7 @@ footer { height: 2rem; }
     <div id="desglose">
       <p class="fila"><span><i class="muestra m-depositado"></i>Dinero que depositas</span> <b id="depositado"></b></p>
       <p class="fila"><span><i class="muestra m-intereses"></i>Intereses ganados</span> <b id="intereses"></b></p>
+      <p class="fila tasas"><span>TIN <b id="tin"></b></span> <span>TAE <b id="tae"></b></span></p>
     </div>
   </div>
 </section>
@@ -135,7 +141,7 @@ footer { height: 2rem; }
 <main>
   <form id="datos" autocomplete="off" novalidate></form>
 
-  <p class="aviso"><b>No incluye impuestos, comisiones ni inflación.</b> Si sacas el dinero antes de tiempo, el banco puede cobrarte una penalización. El interés lo pones tú: míralo en la oferta de tu banco.</p>
+  <p class="aviso"><b>No incluye impuestos, comisiones ni inflación.</b> Supone que cobras todos los intereses al final. Si sacas el dinero antes de tiempo, el banco puede cobrarte una penalización. El interés lo pones tú: míralo en la oferta de tu banco.</p>
 
   <section class="panel" id="panel">
     <h2>Cómo crecen tus intereses</h2>
@@ -160,7 +166,10 @@ footer { height: 2rem; }
 const $ = id => document.getElementById(id);
 
 /* ---------- Cálculo ---------- */
-// Depósito a plazo fijo: interés simple con el TIN, cobrado todo al final del plazo.
+// Depósito a plazo fijo: interés simple con el TIN, cobrado todo al final del plazo y sin comisiones.
+// La TAE es el interés compuesto anual que da el mismo resultado en el mismo plazo.
+const aTae = (tin, meses) => ((1 + tin / 100 * meses / 12) ** (12 / meses) - 1) * 100;
+const aTin = (tae, meses) => ((1 + tae / 100) ** (meses / 12) - 1) * 12 / meses * 100;
 function calcular(capital, tin, meses) {
   const cada = meses <= 24 ? 1 : meses <= 60 ? 3 : 6; // Meses por barra, para que quepan en el móvil
   const filas = [];
@@ -170,14 +179,14 @@ function calcular(capital, tin, meses) {
   }
   return filas;
 }
-const centimos = n => Math.round((n + Number.EPSILON) * 100) / 100;
+// Redondea a 2 decimales sin arrastrar el error binario (3,045 -> 3,05).
+const centimos = n => Math.round(Number((n * 100).toPrecision(14))) / 100;
 
 /* ---------- Datos ---------- */
 // Todo empieza vacío: no se propone ningún interés.
 const CAMPOS = [
   { id: 'capital', nombre: 'Dinero que depositas', unidad: '€',     ejemplo: 10000, paso: 1000, min: 0, max: 1e8, dec: 2 },
-  { id: 'interes', nombre: 'Interés anual (TIN)',  unidad: '%',     ejemplo: 2.5,   paso: 0.1,  min: 0, max: 100, dec: 3,
-    ayuda: 'Busca «TIN» en la oferta de tu banco. No es lo mismo que la TAE.' },
+  { id: 'interes', nombre: 'Interés anual',        unidad: '%',     ejemplo: 2.5,   paso: 0.1,  min: 0, max: 100, dec: 3, tipos: true },
   { id: 'meses',   nombre: 'Plazo en meses',       unidad: 'meses', ejemplo: 12,    paso: 1,    min: 1, max: 120, dec: 0,
     rapidos: [3, 6, 12, 24] },
 ];
@@ -185,6 +194,7 @@ const CAMPOS = [
 const formato = (n, max = 2, min = 0) =>
   n.toLocaleString('es-ES', { useGrouping: 'always', minimumFractionDigits: min, maximumFractionDigits: max });
 const euros = n => formato(n, 2, 2) + '\u00a0€';
+const porcentaje = n => formato(centimos(n), 2, 2) + '\u00a0%';
 
 // Lee cifras en formato español. Devuelve { n } o { error }.
 function leer(texto, c) {
@@ -209,19 +219,25 @@ function leer(texto, c) {
 $('datos').innerHTML = CAMPOS.map(c => `
   <div class="campo" id="campo-${c.id}">
     <label for="${c.id}">${c.nombre}</label>
+    ${c.tipos ? `<div class="rapidos" role="group" aria-label="Qué interés te ha dado el banco">
+      <button type="button" data-tipo="TIN">Tengo el TIN</button><button type="button" data-tipo="TAE">Tengo la TAE</button></div>` : ''}
     <div class="control">
       <button type="button" data-id="${c.id}" data-signo="-1" aria-label="Bajar ${c.nombre.toLowerCase()}">−</button>
       <div class="caja"><input id="${c.id}" type="text" inputmode="${c.dec ? 'decimal' : 'numeric'}" autocomplete="off"
-        maxlength="20" placeholder="0" enterkeyhint="done" aria-describedby="error-${c.id}${c.ayuda ? ' ayuda-' + c.id : ''}"><span aria-hidden="true">${c.unidad}</span></div>
+        maxlength="20" placeholder="0" enterkeyhint="done" aria-describedby="error-${c.id}${c.tipos ? ' ayuda' : ''}"><span aria-hidden="true">${c.unidad}</span></div>
       <button type="button" data-id="${c.id}" data-signo="1" aria-label="Subir ${c.nombre.toLowerCase()}">+</button>
     </div>
     ${c.rapidos ? `<div class="rapidos" role="group" aria-label="Plazos habituales">${c.rapidos.map(n => `<button type="button" data-id="${c.id}" data-valor="${n}" aria-label="${n} meses">${n}</button>`).join('')}</div>` : ''}
     <p class="error" id="error-${c.id}" hidden></p>
-    ${c.ayuda ? `<p class="ayuda" id="ayuda-${c.id}">${c.ayuda}</p>` : ''}
+    ${c.tipos ? '<p class="ayuda" id="ayuda"></p>' : ''}
   </div>`).join('') + '<button type="button" class="borrar" id="borrar">Borrar todo</button>';
 
 /* ---------- Pantalla ---------- */
-let filas = [], elegido = Infinity, temporizador;
+let filas = [], elegido = Infinity, temporizador, tipo = 'TIN';
+const AYUDA = {
+  TIN: 'TIN: el interés que se aplica a tu dinero.',
+  TAE: 'TAE: sirve para comparar ofertas de distintos bancos.',
+};
 
 // Reduce la letra si la cifra no cabe en móviles estrechos.
 const ajustar = campo => campo.classList.toggle('larga', campo.value.length > 9);
@@ -232,7 +248,7 @@ function actualizar() {
     const { n, error } = leer($(c.id).value, c);
     ajustar($(c.id));
     v[c.id] = n;
-    if (error) fallos.push(c.nombre.toLowerCase().replace('tin', 'TIN'));
+    if (error) fallos.push(c.nombre.toLowerCase());
     else if (n === undefined) faltan.push(c.id);
     $('campo-' + c.id).classList.toggle('mal', !!error);
     $(c.id).setAttribute('aria-invalid', !!error);
@@ -244,8 +260,13 @@ function actualizar() {
     }
   }
 
+  $('ayuda').textContent = AYUDA[tipo];
+  for (const b of document.querySelectorAll('button[data-tipo]')) b.setAttribute('aria-pressed', b.dataset.tipo === tipo);
+
   const valido = !fallos.length && !faltan.length;
-  filas = valido ? calcular(v.capital, v.interes, v.meses) : [];
+  const tin = valido && tipo === 'TAE' ? aTin(v.interes, v.meses) : v.interes;
+  const tae = valido && tipo === 'TIN' ? aTae(v.interes, v.meses) : v.interes;
+  filas = valido ? calcular(v.capital, tin, v.meses) : [];
   const fin = filas[filas.length - 1];
   $('panel').hidden = !valido;
   if (valido) {
@@ -263,12 +284,14 @@ function actualizar() {
   $('total').textContent = valido ? euros(fin.total) : cero;
   $('depositado').textContent = valido ? euros(v.capital) : cero;
   $('intereses').textContent = valido ? euros(fin.intereses) : cero;
+  $('tin').textContent = valido ? porcentaje(tin) : '—';
+  $('tae').textContent = valido ? porcentaje(tae) : '—';
   $('total').style.setProperty('--largo', Math.max(11, $('total').textContent.length));
 
   clearTimeout(temporizador);
   temporizador = setTimeout(() => {
     $('lector').textContent = valido
-      ? `${$('frase').textContent} ${euros(fin.total)}. Intereses: ${euros(fin.intereses)}.`
+      ? `${$('frase').textContent} ${euros(fin.total)}. Intereses: ${euros(fin.intereses)}. TIN: ${porcentaje(tin)}. TAE: ${porcentaje(tae)}.`
       : $('frase').textContent;
   }, 900);
 }
@@ -336,8 +359,14 @@ $('datos').addEventListener('click', e => {
   if (b.id === 'borrar') {
     for (const c of CAMPOS) $(c.id).value = '';
     elegido = Infinity;
+    tipo = 'TIN';
     actualizar();
     scrollTo(0, 0);
+    return;
+  }
+  if (b.dataset.tipo) {
+    tipo = b.dataset.tipo; // La cifra escrita no cambia: cambia lo que significa
+    actualizar();
     return;
   }
   const c = CAMPOS.find(c => c.id === b.dataset.id);
