@@ -283,13 +283,19 @@ const $ = id => document.getElementById(id);
 const aTae = (tin, m) => ((1 + tin / 100 * m / 12) ** (12 / m) - 1) * 100;
 const aTin = (tae, m) => ((1 + tae / 100) ** (m / 12) - 1) * 12 / m * 100;
 
-// Mes a mes. tramos: [{ hasta, tin }]. m: meses entre pagos. Si el plazo acaba a mitad de periodo, se paga lo acumulado.
+// Mes a mes. tramos: [{ hasta, tin, maximo, resto }]. hasta puede caer a mitad de mes. resto: TIN de lo que pasa del máximo. m: meses entre pagos. Si el plazo acaba a mitad de periodo, se paga lo acumulado.
 function simular({ cuenta, capital, meses, m, tramos, maximo = Infinity, retencion }) {
   let saldo = capital, pendiente = 0, bruto = 0, neto = 0;
   const pagos = [];
   for (let mes = 1; mes <= meses; mes++) {
-    const { tin } = tramos.find(t => mes <= t.hasta);
-    pendiente += Math.min(saldo, maximo) * tin / 100 / 12;
+    let desde = mes - 1;
+    for (const t of tramos) {
+      const parte = Math.min(mes, t.hasta) - desde; // Parte del mes que cae en este tramo
+      if (parte <= 0) continue;
+      const tope = t.maximo ?? maximo;
+      pendiente += (Math.min(saldo, tope) * t.tin + Math.max(0, saldo - tope) * (t.resto || 0)) / 100 / 12 * parte;
+      desde += parte;
+    }
     if (mes % m === 0 || mes === meses) {
       const limpio = pendiente * (1 - retencion / 100);
       bruto += pendiente;
@@ -343,7 +349,7 @@ const CAMPOS = {
   retencion: { titulo: 'Retención', falta: 'la retención', ...tanto, max: 100, ejemplo: '19', comun: true,
     ayuda: 'Es un anticipo del impuesto: en tu declaración de la renta, el impuesto final puede ser distinto. En Navarra, 19 % en 2026.' },
 };
-const FRECUENCIAS = { 0: 'Al vencimiento', 1: 'Mensual', 3: 'Trimestral', 12: 'Anual' };
+const FRECUENCIAS = { 0: 'Al vencimiento', 1: 'Mensual', 3: 'Trimestral', 6: 'Semestral', 12: 'Anual' };
 const MAX_OFERTAS = 3;
 
 const comunes = () => ({ capital: '', meses: '', retencion: '19' });
@@ -379,8 +385,33 @@ function leer(texto, c) {
 }
 
 // En el depósito, solo las frecuencias que encajan en el plazo.
-const frecuencias = (producto, meses) => producto === 'cuenta' ? [1, 3, 12]
+const frecuencias = (producto, meses, banco) => producto === 'cuenta' ? (banco && banco.cobro === 6 ? [1, 3, 6, 12] : [1, 3, 12])
   : [0, 1, 3, 12].filter(f => !f || (meses > f && meses % f === 0));
+
+// Particularidades de una oferta de «Bancos». Cada una deja de aplicarse si la persona cambia a mano la cifra a la que afecta.
+function reglas(o, capital, meses) {
+  const c = o.banco;
+  if (!c || o.producto !== c.producto) return {};
+  const igual = (...campos) => campos.every(k => o[k] === o.inicial[k]);
+  const deposito = c.producto === 'deposito';
+  return {
+    escala: igual('interes', 'tipo', 'maximo') ? (c.escalas || []).findLast(e => capital > e.desde) : undefined,
+    dura: o.promo && c.hasta && igual('promoMeses') ? o.exacto : undefined,
+    acaba: igual('despues') ? c.acaba : undefined,
+    maximoDespues: igual('maximo', 'despues') ? c.maximoDespues : undefined,
+    resto: igual('maximo') ? c.resto : undefined,
+    cancela: deposito && meses < c.dura ? c.cancelar : undefined,
+  };
+}
+// TIN que queda al cancelar un depósito antes de tiempo, con las normas del banco.
+function tinCancelado(tin, meses, c) {
+  const n = c.cancelar;
+  if (n.desde && meses < n.desde) return 0;
+  const cobrados = n.periodo ? Math.floor(meses / c.cobro) * c.cobro : meses;
+  const bruto = (n.tin ?? tin) * cobrados / 12; // En % del dinero
+  const quita = Math.min((n.comision || 0) + (n.anual || 0) * (c.dura - meses) / 12, bruto * (n.tope ?? 100) / 100);
+  return (bruto - quita) * 12 / meses;
+}
 
 function evaluar(o) {
   const v = {}, errores = {}, faltan = [];
@@ -397,19 +428,24 @@ function evaluar(o) {
   }
   ver('maximo', false); ver('retencion');
 
-  const posibles = frecuencias(o.producto, v.meses);
+  const posibles = frecuencias(o.producto, v.meses, o.banco);
   const f = posibles.includes(o[o.producto]) ? o[o.producto] : posibles[0];
   const r = { v, errores, faltan, posibles, f };
   if (faltan.length || Object.keys(errores).length) return r;
 
-  const m = f || v.meses, tin = n => o.tipo === 'TAE' ? aTin(n, m) : n;
-  const cambia = o.promo && v.promoMeses < v.meses;
-  const tramos = cambia ? [{ hasta: v.promoMeses, tin: tin(v.interes) }, { hasta: Infinity, tin: tin(v.despues) }]
-    : [{ hasta: Infinity, tin: tin(v.interes) }];
-  const datos = { cuenta: o.producto === 'cuenta', capital: v.capital, meses: v.meses, m, tramos, maximo: v.maximo, retencion: v.retencion };
-  const s = simular(datos), media = cambia || v.maximo !== undefined;
+  const x = reglas(o, v.capital, v.meses), dura = x.dura ?? v.promoMeses;
+  const m = x.cancela ? v.meses : f || v.meses, tin = n => o.tipo === 'TAE' ? aTin(n, m) : n;
+  const interes = x.escala ? x.escala.tin : tin(v.interes), resto = x.resto && tin(x.resto);
+  const cambia = o.promo && dura < v.meses && v.despues !== undefined;
+  let tramos = [{ hasta: cambia ? dura : Infinity, tin: interes, resto }];
+  if (cambia) tramos.push({ hasta: x.acaba || Infinity, tin: tin(v.despues), resto, maximo: x.maximoDespues });
+  if (cambia && x.acaba < v.meses) tramos.push({ hasta: Infinity, tin: 0 });
+  if (x.cancela) tramos = [{ hasta: Infinity, tin: tinCancelado(interes, v.meses, o.banco) }];
+  const maximo = x.escala ? x.escala.maximo : v.maximo;
+  const datos = { cuenta: o.producto === 'cuenta', capital: v.capital, meses: v.meses, m, tramos, maximo, retencion: v.retencion };
+  const s = simular(datos), media = cambia || !!x.cancela || maximo !== undefined;
   return Object.assign(r, cuadrar(v.capital, s.bruto, s.neto), {
-    valido: true, media, tines: tramos.map(t => t.tin),
+    valido: true, media, cancela: !!x.cancela, tines: tramos.map(t => t.tin),
     tae: media ? taeMedia(datos) : o.tipo === 'TAE' ? v.interes : aTae(v.interes, m),
   });
 }
@@ -474,6 +510,7 @@ function actualizar() {
   // Un fallo no puede quedar escondido en «Más opciones»
   if (['promoMeses', 'despues', 'maximo', 'retencion'].some(id => errores[id])) $('opciones').open = true;
   $('supuesto').textContent = cuenta ? 'Supone que no sacas dinero y que el banco no cambia las condiciones. Los intereses los pones tú: míralos en la oferta.'
+    : r.cancela ? 'Supone que cancelas el depósito al acabar tu plazo, con las normas de su web. Confírmalas con el banco.'
     : 'Supone que no sacas el dinero antes de tiempo: el banco podría cobrarte una penalización. El interés lo pones tú: míralo en la oferta.';
 
   // Tarjeta principal
@@ -498,7 +535,7 @@ function actualizar() {
   $('r-capital').textContent = v.capital === undefined ? vacio : euros(v.capital);
   $('r-bruto').textContent = r.valido ? euros(r.bruto) : vacio;
   $('r-retencion').textContent = r.valido ? (r.retencion ? '−' : '') + euros(r.retencion) : vacio;
-  $('r-tin').textContent = r.valido ? r.tines.map(porcentaje).join(' y luego ') : '—';
+  $('r-tin').textContent = r.valido ? (r.tines.length > 2 ? lista(r.tines.map(porcentaje)) : r.tines.map(porcentaje).join(' y luego ')) : '—';
   $('t-tae').textContent = r.media ? 'TAE media' : 'TAE';
   $('r-tae').textContent = r.valido ? porcentaje(r.tae) : '—';
 
@@ -575,12 +612,15 @@ function avisosDe(o) {
   const c = o.banco, capital = leer(comun.capital, CAMPOS.capital).n, meses = leer(comun.meses, CAMPOS.meses).n;
   if (!c) return [];
   const despues = leer(o.despues, CAMPOS.despues).n, dura = leer(o.promoMeses, CAMPOS.promoMeses).n;
-  const maximo = leer(o.maximo, CAMPOS.maximo).n, acaba = o.promo && meses > dura;
+  const x = reglas(o, capital, meses), acaba = o.promo && meses > (x.dura ?? dura);
+  const maximo = x.escala ? x.escala.maximo : leer(o.maximo, CAMPOS.maximo).n;
+  const fin = x.dura ? 'acaba el ' + fecha(c.hasta) : `dura ${dura === 1 ? '1 mes' : dura + ' meses'}`;
   return [
     capital < c.minimo && `Pide un mínimo de ${formato(c.minimo)} €.`,
-    capital > maximo && (c.exceso || `Solo paga por ${formato(maximo)} €: el resto se cuenta sin intereses.`),
-    c.producto === 'deposito' && meses < c.dura && `Dura ${c.dura} meses. Si lo cancelas antes, cobrarás menos de lo que sale aquí.`,
-    acaba && despues === 0 && `Su interés dura ${dura === 1 ? '1 mes' : dura + ' meses'}. Desde ahí se cuenta un 0 %: si sabes cuánto te darán, cámbialo en «Más opciones».`,
+    x.escala && `Con más de ${formato(x.escala.desde)} €, paga el ${formato(x.escala.tae)}\u00a0% TAE.`,
+    capital > maximo && (x.resto && c.exceso || `Solo paga por ${formato(maximo)} €: el resto se cuenta sin intereses.`),
+    x.cancela && `Dura ${c.dura} meses y tu plazo es menor. ${x.cancela.texto}`,
+    acaba && despues === 0 && `Su interés ${fin}. Desde ahí se cuenta un 0 %: si sabes cuánto te darán, cámbialo en «Más opciones».`,
     acaba && c.nota,
   ].filter(Boolean);
 }
@@ -605,11 +645,13 @@ const vacia = o => !o.banco && !o.nombre.trim() && !o.interes.trim();
 // Pasa una oferta del banco a los datos de la calculadora.
 function traer(id) {
   const { o } = catalogo.get(id), c = o.calculo, texto = n => n === undefined ? '' : String(n).replace('.', ',');
-  const dura = c.hasta ? Math.max(1, Math.round((new Date(c.hasta) - Date.now()) / 864e5 / 30.44)) : c.dura;
+  // Con fecha final se cuentan los días que quedan, incluido el último; en el formulario se ve redondeado a meses
+  const exacto = c.hasta && Math.max(0, (new Date(c.hasta + 'T24:00') - new Date().setHours(0, 0, 0, 0)) / 864e5 / (365.25 / 12));
+  const dura = c.hasta ? Math.max(1, Math.round(exacto)) : c.dura;
   // Depósitos: el TIN es fijo. Cuentas: se usa la TAE, la cifra que garantiza el banco
   const tipo = c.producto === 'deposito' ? 'TIN' : 'TAE';
-  return { ...nuevaOferta(c.producto), id, banco: c, nombre: c.nombre, tipo, interes: texto(tipo === 'TIN' ? o.tin : o.tae), [c.producto]: c.cobro,
-    promo: !!dura, promoMeses: texto(dura), despues: dura ? texto(c.despues || 0) : '', maximo: texto(c.maximo) };
+  const campos = { tipo, interes: texto(tipo === 'TIN' ? o.tin : o.tae), promoMeses: texto(dura), despues: dura ? texto(c.despues || 0) : '', maximo: texto(c.maximo) };
+  return { ...nuevaOferta(c.producto), ...campos, inicial: campos, exacto, id, banco: c, nombre: c.nombre, [c.producto]: c.cobro, promo: !!dura };
 }
 // Mientras la persona no escriba el plazo, vale el del depósito más largo; si solo hay cuentas, un año.
 function ponerPlazo() {
