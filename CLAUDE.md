@@ -18,6 +18,7 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - Solo cifras leídas en la web o los documentos oficiales de cada banco, nunca en comparadores. Si no se pueden comprobar, decirlo en `condiciones`.
 - `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); si no se publica, no ponerlo. `fin` es el último día en que se cobra ese interés. Pasado cualquiera de los dos, la oferta deja de salir. `nuevos`: solo clientes nuevos.
 - En cada revisión se analizan todos los bancos y todas sus ofertas, y cada oferta que se muestra lleva `porque` (por qué destaca, en una frase), `pros` y `contras`, breves y sacados de la web del banco: límites, requisitos, qué pasa al cancelar y garantía. Si una oferta cambia, revisar también las frases que la comparan con las demás.
+- «Llevar a la calculadora» pasa la oferta al comparador (máximo tres). Usa `calculo`: `nombre` (24 letras como mucho), `producto` (`deposito` o `cuenta`), `cobro` (0 al vencimiento, 1, 3 o 12 meses), `dura` (meses) o `hasta` (fecha), `despues` (TAE posterior, solo si el banco la publica; si no, se cuenta un 0 % y se avisa), `minimo`, `maximo`, `exceso` y `nota` (avisos). Revisarlo en cada revisión. Si el cálculo engañaría, poner `sinCalculo` con el motivo en su lugar.
 - El enlace lleva a la página del producto. Los logotipos son los oficiales; sin logotipo se muestran las iniciales con `color`.
 
 ## Revisión de ofertas
