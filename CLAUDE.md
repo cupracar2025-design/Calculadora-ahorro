@@ -6,7 +6,7 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - Todo en español y pensado para el iPhone: clara, letra grande (Arial), zonas de toque de al menos 48 px y resultado siempre visible (completo arriba, reducido al bajar).
 - Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo van `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia), `ofertas.json` y la carpeta `logos/`.
 - Todo empieza vacío, salvo la retención (19 %). Las cifras se escriben con el teclado: sin botones − y +.
-- Colores: tarjeta principal #042C53, fondo #EEF2F7, azul #185FA5 para lo que se toca, verde solo para la ganancia, gris para lo secundario. Modo claro y oscuro.
+- Colores, los del icono: marino #042C53 (tarjeta principal, barra y texto), azul claro #4D94FF (botones, siempre con letra marino, nunca blanca) y blanco. Fondo #EDF3FC. Para letra azul sobre fondo claro, #1459C7, que se lee mejor. Verde solo para la ganancia, rojo solo para errores, gris azulado para lo secundario. Modo claro y oscuro.
 - No guardar datos. En la calculadora los tipos los pone el usuario; las ofertas reales van solo en el menú «Ofertas bancos».
 - No añadir gráficos, inflación, aportaciones mensuales, comisiones, registro ni publicidad.
 - No cambiar fórmulas ni quitar funciones sin preguntar.
