@@ -1,0 +1,74 @@
+{
+  "comprobado": "2026-12-26",
+  "bancos": [
+    { "nombre": "Trade Republic", "logo": "trade-republic.png", "ofertas": [
+      { "producto": "Cuenta con intereses", "tae": 4.07, "tin": 4, "hasta": "2027-03-01", "nuevos": true,
+        "condiciones": "Para los primeros 20.000 €. El interés dura solo hasta el 1 de marzo de 2027. Hay que activarlo en su app.",
+        "url": "https://traderepublic.com/es-es/interes" } ] },
+    { "nombre": "Openbank", "logo": "openbank.png", "ofertas": [
+      { "producto": "Cuenta Remunerada", "tae": 3.25, "tin": 3.2, "nuevos": true,
+        "condiciones": "Durante 12 meses, sin límite de dinero. Con el código OPEN325 y usando Bizum al menos una vez al mes.",
+        "url": "https://www.openbank.es/cuenta-remunerada/" },
+      { "producto": "Depósito a 6 meses", "tae": 3.25, "tin": 3.22,
+        "condiciones": "Para dinero que traigas de otro banco y con nómina o ingresos de 900 € al mes. Sin ellos, 2,75 % TAE.",
+        "url": "https://www.openbank.es/deposito-a-plazo-fijo/" } ] },
+    { "nombre": "Self Bank", "logo": "selfbank.png", "ofertas": [
+      { "producto": "Depósito a 12 meses", "tae": 3.15, "tin": 3.11,
+        "condiciones": "Desde 6.000 €. Para dinero que traigas de otro banco. Si no, 3,02 % TAE.",
+        "url": "https://www.selfbank.es/ahorrar/depositos/deposito-12-meses-nuevos-clientes" },
+      { "producto": "Depósito a 3 meses", "tae": 3.05, "tin": 3.01,
+        "condiciones": "Desde 6.000 €. Para dinero que traigas de otro banco. Si no, 2,55 % TAE.",
+        "url": "https://www.selfbank.es/ahorrar/depositos" },
+      { "producto": "Cuenta Ahorro", "tae": 1, "tin": 0.995,
+        "condiciones": "Para los primeros 50.000 €. Sube por tramos si tienes más dinero o inviertes con ellos.",
+        "url": "https://www.selfbank.es/ahorrar/cuenta-ahorro-self" } ] },
+    { "nombre": "Pibank", "color": "#C8102E", "ofertas": [
+      { "producto": "Depósito a 12 meses", "tae": 3.03, "tin": 3, "hasta": "2026-12-31",
+        "condiciones": "Sin importe mínimo. Paga los intereses cada tres meses.",
+        "url": "https://www.pibank.es/deposito-bancario-plazo-fijo/" },
+      { "producto": "Cuenta Remunerada", "tae": 2.02, "tin": 2,
+        "condiciones": "Sin límite de dinero. Paga los intereses cada mes.",
+        "url": "https://www.pibank.es/cuenta-remunerada/" } ] },
+    { "nombre": "Bankinter", "logo": "bankinter.png", "ofertas": [
+      { "producto": "Cuenta Digital", "tae": 3, "tin": 2.96, "hasta": "2027-01-13", "nuevos": true,
+        "condiciones": "Sin límite de dinero ni nómina. Interés garantizado hasta el 13 de enero de 2028.",
+        "url": "https://www.bankinter.com/banca/cuentas-tarjetas/cuentas" },
+      { "producto": "Cuenta Nómina", "tae": 5, "tin": 4.94, "hasta": "2027-03-31",
+        "condiciones": "Solo para los primeros 10.000 € y el primer año; el segundo, 2 % TAE. Pide nómina de 800 €, recibos y pagos con tarjeta.",
+        "url": "https://www.bankinter.com/banca/cuentas-tarjetas/cuentas/cuenta-nomina" } ] },
+    { "nombre": "ING", "color": "#C24A00", "ofertas": [
+      { "producto": "Depósito Bienvenida a 3 meses", "tae": 3, "tin": 2.967, "hasta": "2026-12-31", "nuevos": true,
+        "condiciones": "Máximo 50.000 €. Al acabar, el dinero pasa a la Cuenta NARANJA, que paga menos.",
+        "url": "https://www.ing.es/depositos-naranja" },
+      { "producto": "Depósito a 12 meses", "tae": 2.2, "tin": 2.2,
+        "condiciones": "Hasta 50.000 €. Con más dinero, el interés es algo mayor.",
+        "url": "https://www.ing.es/depositos-naranja" },
+      { "producto": "Cuenta NARANJA", "tae": 0.3, "tin": 0.3,
+        "condiciones": "Sube al 1 % TAE si tienes la Cuenta NÓMINA.",
+        "url": "https://www.ing.es/ahorro-ing" } ] },
+    { "nombre": "Sabadell", "logo": "sabadell.png", "ofertas": [
+      { "producto": "Cuenta Online", "tae": 3, "hasta": "2027-01-07", "nuevos": true,
+        "condiciones": "Durante el primer año y para los primeros 50.000 €. Después, las condiciones que haya entonces.",
+        "url": "https://www.bancsabadell.com/bsnacional/es/particulares/cuentas-bancarias/cuenta-online-sabadell/" } ] },
+    { "nombre": "MyInvestor", "logo": "myinvestor.png", "ofertas": [
+      { "producto": "Depósito a 12 meses", "tae": 3, "tin": 3, "hasta": "2027-01-31",
+        "condiciones": "De 10.000 € a 100.000 €. Sin otras condiciones.",
+        "url": "https://myinvestor.es/depositos/" } ] },
+    { "nombre": "Revolut", "logo": "revolut.svg", "ofertas": [
+      { "producto": "Cuenta Remunerada", "tae": 1.15, "tin": 1.15,
+        "condiciones": "Plan Estándar, según sus condiciones de abril de 2026. Mira en su web si ha cambiado o hay promoción para clientes nuevos.",
+        "url": "https://www.revolut.com/es-ES/savings/open-a-savings-account/" } ] },
+    { "nombre": "N26", "logo": "n26.png", "ofertas": [
+      { "producto": "Cuenta de Ahorro", "tae": 0.5, "tin": 0.5,
+        "condiciones": "Con el plan gratuito. Sin límite de dinero.",
+        "url": "https://n26.com/es-es/cuenta-ahorro" } ] },
+    { "nombre": "CaixaBank", "logo": "caixabank.png", "ofertas": [
+      { "producto": "Depósito Bonificado a 12 meses", "tae": 0.1, "tin": 0.1,
+        "condiciones": "Desde 5.000 €. Sube hasta el 1,10 % TIN con nómina y otros productos, que pueden tener coste.",
+        "url": "https://www.caixabank.es/particular/ahorro/deposito-plazo-fijo.html" } ] },
+    { "nombre": "Santander", "logo": "santander.png", "ofertas": [
+      { "producto": "Cuenta Online", "tae": 0, "tin": 0,
+        "condiciones": "No paga intereses. No hemos encontrado un depósito en su web.",
+        "url": "https://www.bancosantander.es/particulares/cuentas-bancarias/" } ] }
+  ]
+}

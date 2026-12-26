@@ -4,13 +4,19 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 
 ## Normas
 - Todo en español y pensado para el iPhone: clara, letra grande (Arial), zonas de toque de al menos 48 px y resultado siempre visible (completo arriba, reducido al bajar).
-- Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo va `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia).
+- Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo van `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia), `ofertas.json` y la carpeta `logos/`.
 - Todo empieza vacío, salvo la retención (19 %). Las cifras se escriben con el teclado: sin botones − y +.
 - Colores: tarjeta principal #042C53, fondo #EEF2F7, azul #185FA5 para lo que se toca, verde solo para la ganancia, gris para lo secundario. Modo claro y oscuro.
-- No guardar datos. No incluir ofertas de bancos ni tipos reales: los pone el usuario.
+- No guardar datos. En la calculadora los tipos los pone el usuario; las ofertas reales van solo en el menú «Bancos».
 - No añadir gráficos, inflación, aportaciones mensuales, comisiones, registro ni publicidad.
 - No cambiar fórmulas ni quitar funciones sin preguntar.
 - Mantener los avisos: el total descuenta la retención, pero no el impuesto final, comisiones ni inflación; cálculo orientativo.
+
+## Menú «Bancos»
+- Las ofertas están en `ofertas.json`; la app lo lee cada vez que se abre el menú. Ordenadas por TAE, sin publicidad ni recomendaciones.
+- Solo cifras leídas en la web o los documentos oficiales de cada banco, nunca en comparadores. Si no se pueden comprobar, decirlo en `condiciones`.
+- `comprobado` es el día en que se revisaron todas las webs: no cambiarlo sin revisarlas. `hasta` es el último día de la oferta (AAAA-MM-DD); pasado ese día sale «Caducada». `nuevos`: solo clientes nuevos.
+- El enlace lleva a la página del producto. Los logotipos son los oficiales; sin logotipo se muestran las iniciales con `color`.
 
 ## Cálculo
 - Mes a mes: interés = saldo remunerado × TIN / 12. Plazo de 1 a 120 meses.
