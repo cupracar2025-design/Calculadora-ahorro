@@ -119,16 +119,20 @@ summary .gris { font-weight: normal; }
 .discreto { display: block; min-height: 3rem; margin: .25rem auto 0; padding: 0 1rem; border: 0; background: none; color: var(--azul); }
 #pestanas { margin-top: .75rem; }
 #pestanas button { overflow-wrap: anywhere; line-height: 1.2; }
+@media (max-width: 360px) { #pestanas button { padding: .25rem .125rem; font-size: 1rem; } }
 #orden { list-style: none; margin: .5rem 0 0; padding: 0; }
 #orden button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; width: 100%; min-height: 3.5rem; padding: .625rem 0; border: 0; border-top: 1px solid var(--linea); background: none; text-align: left; }
 #orden .nombre { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; font-weight: bold; color: var(--azul); }
 #orden .gana { font-weight: bold; color: var(--verde); white-space: nowrap; margin-left: auto; }
 #orden .gris { flex-basis: 100%; }
+#lista-avisos { margin: 0; padding-left: 1.25rem; font-size: 1rem; }
+#lista-avisos li + li { margin-top: .375rem; }
+
 /* Bancos */
 .bancos { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: .75rem; background: var(--tarjeta); color: var(--azul); box-shadow: var(--sombra); }
 .bancos svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 body:has(dialog[open]) { overflow: hidden; }
-dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0 0 2rem; border: 0; background: var(--fondo); color: var(--texto); overflow-y: auto; overscroll-behavior: contain; }
+dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--fondo); color: var(--texto); overflow-y: auto; overscroll-behavior: contain; }
 .revisar { display: flex; align-items: center; justify-content: center; margin: .75rem 0 .5rem; text-align: center; text-decoration: none; }
 .barra { position: sticky; top: 0; z-index: 1; background: var(--marino); color: #fff; }
 .barra div { max-width: 34rem; margin: 0 auto; padding: .375rem .5rem .375rem 1rem; display: flex; align-items: center; justify-content: space-between; }
@@ -148,6 +152,11 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
 #lista-bancos .gris, .plazo, .motivo { margin-top: .375rem; }
 .plazo { font-weight: bold; font-size: 1rem; }
 .primera { width: fit-content; margin-bottom: .625rem; padding: .2rem .75rem; border-radius: 1rem; background: var(--marino); color: #fff; font-weight: bold; font-size: 1rem; }
+.elegir { display: block; width: 100%; min-height: 3rem; margin-top: .625rem; padding: .25rem .75rem; border: 0; border-radius: .6875rem; background: var(--boton); color: #fff; font-weight: bold; }
+.elegir[aria-pressed="true"] { background: none; color: var(--azul); box-shadow: inset 0 0 0 2px var(--azul); }
+.elegidas { position: sticky; bottom: 0; background: var(--fondo); padding: .75rem 0; margin-top: .75rem; }
+.elegidas .accion { margin-top: .25rem; }
+.elegidas p { text-align: center; }
 .mas h4 { margin: .5rem 0 0; font-size: 1rem; }
 .mas ul { list-style: none; margin: .25rem 0 0; padding: 0; font-size: 1rem; }
 .mas li { position: relative; padding: .125rem 0 .125rem 1.5rem; }
@@ -188,6 +197,11 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
     <h2>Comparación</h2>
     <p id="veredicto"></p>
     <ol id="orden"></ol>
+  </section>
+
+  <section class="tarjeta" id="avisos" hidden>
+    <h2>Ten en cuenta</h2>
+    <ul id="lista-avisos"></ul>
   </section>
 
   <form id="datos" autocomplete="off" novalidate>
@@ -243,6 +257,7 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
     <p class="gris">Se abre Claude con el encargo escrito: pulsa enviar. Cuando acabe, acepta los cambios en GitHub.</p>
     <p class="gris"><span id="criterio"></span> La primera no siempre es la mejor para ti: mira las condiciones y confírmalas en la web del banco antes de contratar. No es una recomendación ni publicidad.</p>
     <div id="lista-bancos"></div>
+    <div class="elegidas" id="elegidas" hidden><p role="status" id="cuantas"></p><button type="button" class="accion" id="ver-elegidas"></button></div>
   </div>
 </dialog>
 
@@ -324,6 +339,7 @@ const nuevaOferta = producto => ({
   promo: false, promoMeses: '', despues: '', maximo: '',
 });
 let comun = comunes(), ofertas = [nuevaOferta('deposito')], activa = 0;
+let plazoPuesto = false; // El plazo lo ha puesto una oferta de «Bancos», no la persona
 
 const formato = (n, max = 2, min = 0) =>
   n.toLocaleString('es-ES', { useGrouping: 'always', minimumFractionDigits: min, maximumFractionDigits: max });
@@ -435,13 +451,13 @@ function actualizar() {
   pulsar('[data-plazo]', b => +b.dataset.plazo === v.meses);
   $('ayuda-producto').textContent = cuenta ? 'Los intereses se suman a tu dinero y generan más intereses.'
     : 'Dejas el dinero hasta el final. Los intereses no se reinvierten.';
-  $('t-interes').textContent = o.promo ? 'Interés de la promoción' : 'Interés anual';
+  $('t-interes').textContent = !o.promo ? 'Interés anual' : o.banco ? 'Interés de la oferta' : 'Interés de la promoción';
   $('frecuencias').innerHTML = r.posibles.map(f => `<button type="button" data-frecuencia="${f}" aria-pressed="${f === r.f}">${FRECUENCIAS[f]}</button>`).join('');
   $('ayuda-frecuencia').textContent = cuenta ? 'Si el plazo acaba antes de un cobro, se paga lo acumulado.'
     : v.meses ? 'Solo salen las opciones que encajan con el plazo.' : 'Escribe el plazo para ver más opciones.';
   $('campos-promo').hidden = !o.promo;
   $('et-retencion').textContent = 'Retención' + (v.retencion === undefined ? '' : ` (${formato(v.retencion, 3)}\u00a0%)`);
-  $('resumen').textContent = [FRECUENCIAS[r.f], o.promo && 'con promoción', v.maximo && 'con saldo máximo'].filter(Boolean).join(' · ');
+  $('resumen').textContent = [FRECUENCIAS[r.f], o.promo && (o.banco ? `dura ${o.promoMeses} meses` : 'con promoción'), v.maximo && 'con saldo máximo'].filter(Boolean).join(' · ');
   // Un fallo no puede quedar escondido en «Más opciones»
   if (['promoMeses', 'despues', 'maximo', 'retencion'].some(id => errores[id])) $('opciones').open = true;
   $('supuesto').textContent = cuenta ? 'Supone que no sacas dinero y que el banco no cambia las condiciones. Los intereses los pones tú: míralos en la oferta.'
@@ -474,6 +490,7 @@ function actualizar() {
   $('r-tae').textContent = r.valido ? porcentaje(r.tae) : '—';
 
   pintarComparacion(todas);
+  pintarAvisos();
 
   clearTimeout(temporizador);
   temporizador = setTimeout(() => {
@@ -540,6 +557,26 @@ function pintarComparacion(todas) {
   }));
 }
 
+/* ---------- Avisos de las ofertas traídas de «Bancos» ---------- */
+function avisosDe(o) {
+  const c = o.banco, capital = leer(comun.capital, CAMPOS.capital).n, meses = leer(comun.meses, CAMPOS.meses).n;
+  if (!c) return [];
+  const despues = leer(o.despues, CAMPOS.despues).n, dura = leer(o.promoMeses, CAMPOS.promoMeses).n;
+  const maximo = leer(o.maximo, CAMPOS.maximo).n, acaba = o.promo && meses > dura;
+  return [
+    capital < c.minimo && `Pide un mínimo de ${formato(c.minimo)} €.`,
+    capital > maximo && (c.exceso || `Solo paga por ${formato(maximo)} €: el resto se cuenta sin intereses.`),
+    c.producto === 'deposito' && meses < c.dura && `Dura ${c.dura} meses. Si lo cancelas antes, cobrarás menos de lo que sale aquí.`,
+    acaba && despues === 0 && `Su interés dura ${dura === 1 ? '1 mes' : dura + ' meses'}. Desde ahí se cuenta un 0 %: si sabes cuánto te darán, cámbialo en «Más opciones».`,
+    acaba && c.nota,
+  ].filter(Boolean);
+}
+function pintarAvisos() {
+  const lista = ofertas.flatMap((o, i) => avisosDe(o).map(t => crear('li', '', crear('b', '', nombreDe(i) + ': '), t)));
+  $('avisos').hidden = !lista.length;
+  $('lista-avisos').replaceChildren(...lista);
+}
+
 /* ---------- Bancos ---------- */
 const crear = (etiqueta, clase, ...hijos) => {
   const e = document.createElement(etiqueta);
@@ -548,6 +585,52 @@ const crear = (etiqueta, clase, ...hijos) => {
   return e;
 };
 const fecha = iso => new Date(iso + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const catalogo = new Map(); // Ofertas del menú que se pueden llevar a la calculadora
+const vacia = o => !o.banco && !o.nombre.trim() && !o.interes.trim();
+
+// Pasa una oferta del banco a los datos de la calculadora.
+function traer(id) {
+  const { o } = catalogo.get(id), c = o.calculo, texto = n => n === undefined ? '' : String(n).replace('.', ',');
+  const dura = c.hasta ? Math.max(1, Math.round((new Date(c.hasta) - Date.now()) / 864e5 / 30.44)) : c.dura;
+  // Depósitos: el TIN es fijo. Cuentas: se usa la TAE, la cifra que garantiza el banco
+  const tipo = c.producto === 'deposito' ? 'TIN' : 'TAE';
+  return { ...nuevaOferta(c.producto), id, banco: c, nombre: c.nombre, tipo, interes: texto(tipo === 'TIN' ? o.tin : o.tae), [c.producto]: c.cobro,
+    promo: !!dura, promoMeses: texto(dura), despues: dura ? texto(c.despues || 0) : '', maximo: texto(c.maximo) };
+}
+// Mientras la persona no escriba el plazo, vale el del depósito más largo; si solo hay cuentas, un año.
+function ponerPlazo() {
+  if (comun.meses.trim() && !plazoPuesto) return;
+  const traidas = ofertas.filter(o => o.banco), plazos = traidas.filter(o => o.banco.producto === 'deposito').map(o => o.banco.dura);
+  comun.meses = traidas.length ? String(plazos.length ? Math.max(...plazos) : 12) : '';
+  plazoPuesto = traidas.length > 0;
+}
+function alternar(id) {
+  const i = ofertas.findIndex(o => o.id === id);
+  if (i >= 0) ofertas.splice(i, 1);
+  else {
+    ofertas = ofertas.filter(o => !vacia(o));
+    if (ofertas.length < MAX_OFERTAS) ofertas.push(traer(id));
+  }
+  if (!ofertas.length) ofertas = [nuevaOferta('deposito')];
+  activa = 0;
+  ponerPlazo();
+  cargar();
+  marcarElegidas();
+}
+function marcarElegidas() {
+  const llenas = ofertas.filter(o => !vacia(o)).length, lleno = llenas >= MAX_OFERTAS;
+  document.querySelectorAll('.elegir').forEach(b => {
+    const puesta = ofertas.some(o => o.id === b.dataset.id);
+    b.setAttribute('aria-pressed', puesta);
+    b.disabled = lleno && !puesta;
+    b.hidden = b.disabled;
+    b.textContent = puesta ? '✓ En la calculadora · Quitar' : 'Llevar a la calculadora';
+  });
+  $('elegidas').hidden = !llenas;
+  $('cuantas').textContent = lleno ? 'Tienes 3 ofertas, el máximo. Quita una para añadir otra.' : `${llenas} de ${MAX_OFERTAS} ofertas en la calculadora`;
+  $('ver-elegidas').textContent = llenas > 1 ? `Comparar las ${llenas} ofertas` : 'Ver en la calculadora';
+}
 
 const vence = o => [o.hasta, o.fin].filter(Boolean).sort()[0]; // Lo que acabe antes: contratación o interés
 
@@ -576,12 +659,17 @@ function pintarOferta({ b, o }, i, hoy) {
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.setAttribute('aria-label', `Ver ${o.producto} en la web de ${b.nombre}`);
+  const id = b.nombre + '|' + o.producto, elegir = crear('button', 'elegir');
+  elegir.type = 'button';
+  elegir.dataset.id = id;
+  if (o.calculo) catalogo.set(id, { o });
   return crear('article', 'tarjeta', ...(i ? [] : [crear('p', 'primera', 'La TAE más alta ahora')]),
     crear('div', 'banco', logo, crear('div', '', crear('h3', '', b.nombre), crear('p', '', o.producto)),
       crear('p', 'tasa', porcentaje(o.tae), crear('span', '', ' TAE'))),
     ...(i ? [] : [crear('p', 'motivo', o.porque || '')]),
     crear('p', 'plazo', plazo), ...(detalle ? [crear('p', 'gris', detalle)] : []),
-    crear('p', 'gris', o.condiciones), mas, a);
+    crear('p', 'gris', o.condiciones), mas,
+    ...(o.calculo ? [elegir] : o.sinCalculo ? [crear('p', 'gris', o.sinCalculo)] : []), a);
 }
 
 // Abre una sesión nueva de Claude Code con el encargo escrito. No envía ningún dato de la calculadora.
@@ -605,6 +693,7 @@ async function cargarBancos() {
       .filter(({ o }) => o.tae >= datos.minimo && !(vence(o) < hoy))
       .sort((x, y) => y.o.tae - x.o.tae || !!x.o.nuevos - !!y.o.nuevos);
     $('lista-bancos').replaceChildren(...todas.map((x, i) => pintarOferta(x, i, hoy)));
+    marcarElegidas();
     $('criterio').textContent = `Solo salen las ofertas en vigor desde el ${formato(datos.minimo)}\u00a0% TAE, de mayor a menor.`;
     const dias = Math.floor((ahora - new Date(datos.comprobado + 'T00:00')) / 864e5);
     aviso.className = dias > 10 ? 'aviso error' : 'aviso';
@@ -618,6 +707,21 @@ async function cargarBancos() {
 
 /* ---------- Eventos ---------- */
 $('ver-bancos').addEventListener('click', () => { $('bancos').showModal(); $('bancos').scrollTop = 0; cargarBancos(); });
+$('lista-bancos').addEventListener('click', e => {
+  const b = e.target.closest('.elegir');
+  if (b) alternar(b.dataset.id);
+});
+$('ver-elegidas').addEventListener('click', () => {
+  $('bancos').close();
+  if (comun.capital.trim()) {
+    const netos = ofertas.map(o => evaluar(o).neto ?? -1);
+    activa = netos.indexOf(Math.max(...netos)); // Arriba, la que más gana
+    cargar();
+    return scrollTo(0, 0);
+  }
+  $('campo-capital').scrollIntoView({ block: 'center' }); // Falta el dinero: se puede escribir directamente
+  $('capital').focus({ preventScroll: true });
+});
 $('cerrar').addEventListener('click', () => $('bancos').close());
 $('recargar').addEventListener('click', () => { $('bancos').scrollTop = 0; cargarBancos(); });
 // Al volver a la app con el menú abierto, se cargan otra vez
@@ -639,7 +743,7 @@ document.querySelector('main').addEventListener('click', e => {
   if (d.oferta) return abrirOferta(+d.oferta);
   if (d.producto) o.producto = d.producto;
   else if (d.tipo) o.tipo = d.tipo; // La cifra escrita no cambia: cambia lo que significa
-  else if (d.plazo) { comun.meses = $('meses').value = d.plazo; }
+  else if (d.plazo) { plazoPuesto = false; comun.meses = $('meses').value = d.plazo; }
   else if (d.frecuencia) {
     o[o.producto] = +d.frecuencia;
     actualizar();
@@ -651,6 +755,7 @@ document.querySelector('main').addEventListener('click', e => {
     comun = comunes();
     ofertas = [nuevaOferta('deposito')];
     activa = 0;
+    plazoPuesto = false;
     $('opciones').open = false;
     cargar();
     return scrollTo(0, 0);
@@ -659,7 +764,7 @@ document.querySelector('main').addEventListener('click', e => {
 });
 for (const [id, c] of Object.entries(CAMPOS)) {
   const campo = $(id);
-  campo.addEventListener('input', () => { guardado(id)[id] = campo.value; actualizar(); });
+  campo.addEventListener('input', () => { if (id === 'meses') plazoPuesto = false; guardado(id)[id] = campo.value; actualizar(); });
   if (c.texto) continue;
   campo.addEventListener('focus', () => {
     const { n } = leer(campo.value, c);
