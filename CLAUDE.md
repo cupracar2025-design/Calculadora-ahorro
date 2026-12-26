@@ -1,26 +1,36 @@
 # Calculadora de depósitos y cuentas remuneradas
 
-Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósito a plazo fijo o una cuenta remunerada.
+Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósito a plazo fijo o una cuenta remunerada, y qué oferta le conviene más.
 
 ## Normas
-- Todo en español y pensado para el móvil: clara, letra grande, botones fáciles de pulsar (mínimo 48 px) y resultado visible sin buscarlo.
+- Todo en español y pensado para el iPhone: clara, letra grande (Arial), zonas de toque de al menos 48 px y resultado siempre visible (completo arriba, reducido al bajar).
 - Todo en `index.html`, sin librerías ni conexiones externas. Aparte solo va `apple-touch-icon.png`, el icono para la pantalla de inicio del iPhone (cuadrado, sin esquinas redondeadas ni transparencia).
-- Datos: depósito o cuenta remunerada, dinero depositado, interés anual (TIN o TAE, a elegir) y plazo en meses. Sin aportaciones mensuales.
-- Todo empieza vacío, con el resultado a 0,00 €.
-- Resultado: total al vencimiento, dinero depositado, intereses ganados, TIN, TAE y gráfico de intereses por meses.
-- Depósito: interés simple, cobrado al final del plazo: dinero × TIN × meses / 12.
-- Cuenta remunerada: interés compuesto mensual: dinero × (1 + TIN / 12)^meses.
-- Redondear al céntimo solo el resultado.
-- TAE sin comisiones. Depósito: (1 + TIN × meses / 12)^(12 / meses) − 1. Cuenta: (1 + TIN / 12)^12 − 1.
-- Retención de Hacienda en Navarra: 19 % de los intereses (artículo 73 del Reglamento del IRPF de Navarra, texto vigente a 1 de enero de 2026). Revisarla cada año. En el depósito se descuenta al final; en la cuenta, cada mes.
-- No guardar datos. No inventar rentabilidades.
-- Mantener visible el aviso: la cifra grande no incluye impuestos, comisiones ni inflación.
+- Todo empieza vacío, salvo la retención (19 %). Las cifras se escriben con el teclado: sin botones − y +.
+- Colores: tarjeta principal #042C53, fondo #EEF2F7, azul #185FA5 para lo que se toca, verde solo para la ganancia, gris para lo secundario. Modo claro y oscuro.
+- No guardar datos. No incluir ofertas de bancos ni tipos reales: los pone el usuario.
+- No añadir gráficos, inflación, aportaciones mensuales, comisiones, registro ni publicidad.
+- No cambiar fórmulas ni quitar funciones sin preguntar.
+- Mantener los avisos: el total descuenta la retención, pero no el impuesto final, comisiones ni inflación; cálculo orientativo.
 
-## Comprobar tras cada cambio
-- Depósito, 10.000 €, 3 % y 12 meses: **10.300,00 €** (intereses 300,00 €). Con 6 meses: **10.150,00 €**.
-- Depósito, 10.000 €, TIN 3 % y 3 meses: 10.075,00 € y TAE 3,03 %. Con TAE 3 % y 6 meses: 10.148,89 € y TIN 2,98 %. A 12 meses, TIN y TAE coinciden.
-- Cuenta, 10.000 €, TIN 3 % y 12 meses: **10.304,16 €** y TAE 3,04 %. Con TAE 3 %: 10.300,00 € y TIN 2,96 %.
-- Tras retención, 10.000 €, TIN 3 % y 12 meses: **10.243,00 €** en depósito y **10.245,72 €** en cuenta.
-- 10.000 €, 0 % y 12 meses: **10.000,00 €**, con 0,00 € de intereses.
-- Campos vacíos, comas, puntos y valores extremos.
-- Pantalla de móvil a 320 y 390 px, sin desplazamiento lateral.
+## Cálculo
+- Mes a mes: interés = saldo remunerado × TIN / 12. Plazo de 1 a 120 meses.
+- Cuenta: los intereses netos se suman al saldo en cada pago (mensual, trimestral o anual). Si el plazo acaba a mitad de periodo, se paga lo acumulado.
+- Depósito: interés simple, sin reinversión. Cobro al vencimiento, mensual, trimestral o anual, solo si encaja con el plazo.
+- La retención se descuenta en cada pago. Es editable; 19 % por defecto (Navarra, artículo 73 del Reglamento del IRPF, vigente a 1 de enero de 2026). Revisarla cada año.
+- m = meses entre pagos (en un depósito al vencimiento, el plazo). TAE = (1 + TIN × m / 12)^(12 / m) − 1. TIN = ((1 + TAE)^(m / 12) − 1) × 12 / m.
+- Con promoción o saldo máximo se muestra la TAE media. Cuenta: (saldo final sin retención / capital)^(12 / meses) − 1. Depósito con varios cobros: tasa que iguala lo depositado y lo cobrado.
+- Redondear solo al mostrar. Siempre: dinero + brutos − retención = total.
+- Comparador: dos o tres ofertas con el mismo dinero, plazo y retención, ordenadas por ganancia neta. Avisar de los empates.
+
+## Comprobar tras cada cambio (retención 19 %)
+| Caso | Bruto | Retención | Neto | Final | TAE |
+|---|---|---|---|---|---|
+| Cuenta, 8.000 €, TIN 3 %, 12 meses, mensual | 242,69 | 46,11 | 196,58 | 8.196,58 | 3,04 % |
+| Cuenta, 8.000 €, TAE 3 % (TIN 2,96 %), 12 meses, mensual | 239,38 | 45,48 | 193,90 | 8.193,90 | 3,00 % |
+| Depósito, 8.000 €, TIN 3 %, 6 meses, al vencimiento | 120,00 | 22,80 | 97,20 | 8.097,20 | 3,02 % |
+| Depósito, 8.000 €, TIN 3 %, 24 meses, al vencimiento | 480,00 | 91,20 | 388,80 | 8.388,80 | 2,96 % |
+| Cuenta, 8.000 €, TIN 3 % 3 meses y 1 % después, 12 meses, mensual | 120,65 | 22,92 | 97,73 | 8.097,73 | media 1,51 % |
+| Cuenta, 30.000 €, TIN 3 %, máximo 20.000 €, 12 meses, mensual | 600,00 | 114,00 | 486,00 | 30.486,00 | media 2,00 % |
+
+- Campos vacíos, negativos, comas, puntos y valores extremos.
+- Móvil a 320, 390 y 430 px, en claro y oscuro, sin textos cortados ni desplazamiento lateral.
