@@ -12,19 +12,20 @@
 <meta name="apple-mobile-web-app-title" content="Depósitos">
 <title>Calculadora de depósitos y cuentas</title>
 <style>
-/* Azul: lo que se toca. Verde: solo la ganancia. Gris: lo secundario. */
+/* Paleta del icono: marino #042C53, azul claro #4D94FF y blanco. El resto son tonos de esos azules.
+   Azul: lo que se toca. Verde: solo la ganancia. Sobre el azul claro, la letra va en marino. */
 :root {
   color-scheme: light;
-  --fondo: #EEF2F7; --tarjeta: #fff; --texto: #14202B; --gris: #56677A; --linea: #DCE3EB;
-  --azul: #185FA5; --azul-suave: #E3EDF8; --boton: #185FA5; --verde: #1B7343; --error: #B3261E;
-  --marino: #042C53; --marino-gris: #BFD1E4; --etiqueta: #1B7343; --sombra: 0 1px 3px rgb(4 44 83 / .12);
+  --fondo: #EDF3FC; --tarjeta: #fff; --texto: #042C53; --gris: #4A6079; --linea: #D5E1F1;
+  --azul: #1459C7; --azul-suave: #E1EDFF; --boton: #4D94FF; --sobre-boton: #042C53; --verde: #1B7343; --error: #B3261E;
+  --marino: #042C53; --marino-gris: #BDD6FF; --etiqueta: #1B7343; --sombra: 0 1px 3px rgb(4 44 83 / .12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --fondo: #0B141D; --tarjeta: #16222E; --texto: #EDF2F7; --gris: #A3B3C4; --linea: #2B3A49;
-    --azul: #85BBF0; --azul-suave: #1E3246; --verde: #6CCB95; --error: #FFB4AB;
-    --sombra: 0 0 0 1px #24323F;
+    --fondo: #02101F; --tarjeta: #0A2038; --texto: #EDF3FC; --gris: #A2B6CE; --linea: #1F3A57;
+    --azul: #80B3FF; --azul-suave: #12345A; --verde: #6CCB95; --error: #FFB4AB;
+    --sombra: 0 0 0 1px #17324E;
   }
 }
 * { box-sizing: border-box; }
@@ -78,7 +79,7 @@ button { touch-action: manipulation; cursor: pointer; }
   min-width: 0; min-height: 3rem; border: 0; border-radius: .6875rem; padding: .25rem .375rem;
   background: none; color: var(--azul); font-weight: bold;
 }
-.selector button[aria-pressed="true"], .accesos button[aria-pressed="true"] { background: var(--boton); color: #fff; }
+.selector button[aria-pressed="true"], .accesos button[aria-pressed="true"] { background: var(--boton); color: var(--sobre-boton); }
 .principal + .selector { margin-top: .75rem; }
 .accesos { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-top: .5rem; }
 .accesos button { background: var(--azul-suave); }
@@ -112,10 +113,11 @@ summary .gris { font-weight: normal; }
 .interruptor input { flex: none; appearance: none; -webkit-appearance: none; width: 3.25rem; height: 2rem; margin: 0; border-radius: 1rem; background: #6B7C8E; position: relative; cursor: pointer; }
 .interruptor input::after { content: ""; position: absolute; top: .1875rem; left: .1875rem; width: 1.625rem; height: 1.625rem; border-radius: 50%; background: #fff; transition: transform .15s; }
 .interruptor input:checked { background: var(--boton); }
+.interruptor input:checked::after { background: var(--sobre-boton); }
 .interruptor input:checked::after { transform: translateX(1.25rem); }
 
 /* Acciones y comparador */
-.accion { display: block; width: 100%; min-height: 3.25rem; margin-top: 1rem; padding: .5rem 1rem; border: 0; border-radius: .875rem; background: var(--boton); color: #fff; font-weight: bold; font-size: 1.125rem; }
+.accion { display: block; width: 100%; min-height: 3.25rem; margin-top: 1rem; padding: .5rem 1rem; border: 0; border-radius: .875rem; background: var(--boton); color: var(--sobre-boton); font-weight: bold; font-size: 1.125rem; }
 .discreto { display: block; min-height: 3rem; margin: .25rem auto 0; padding: 0 1rem; border: 0; background: none; color: var(--azul); }
 #pestanas { margin-top: .75rem; }
 #pestanas button { overflow-wrap: anywhere; line-height: 1.2; }
@@ -164,7 +166,7 @@ dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0
 #lista-bancos .gris, .plazo, .motivo { margin-top: .375rem; }
 .plazo { font-weight: bold; font-size: 1rem; }
 .primera { width: fit-content; margin-bottom: .625rem; padding: .2rem .75rem; border-radius: 1rem; background: var(--marino); color: #fff; font-weight: bold; font-size: 1rem; }
-.elegir { display: block; width: 100%; min-height: 3rem; margin-top: .625rem; padding: .25rem .75rem; border: 0; border-radius: .6875rem; background: var(--boton); color: #fff; font-weight: bold; }
+.elegir { display: block; width: 100%; min-height: 3rem; margin-top: .625rem; padding: .25rem .75rem; border: 0; border-radius: .6875rem; background: var(--boton); color: var(--sobre-boton); font-weight: bold; }
 .elegir[aria-pressed="true"] { background: none; color: var(--azul); box-shadow: inset 0 0 0 2px var(--azul); }
 .elegidas { position: sticky; bottom: 0; background: var(--fondo); padding: .75rem 0; margin-top: .75rem; }
 .elegidas .accion { margin-top: .25rem; }
