@@ -23,7 +23,7 @@ Objetivo: que cualquiera entienda en 10 segundos cuánto tendrá con un depósit
 - El enlace lleva a la página del producto. Los logotipos son los oficiales; sin logotipo se muestran las iniciales con `color`.
 
 ## Revisión de ofertas
-La pide el usuario con el botón «Actualizar ofertas con Claude» del menú. No hay revisiones automáticas.
+Se hace sola el día 2 de cada mes y también cuando la pide el usuario con el botón «Actualizar ofertas con Claude» del menú. La mensual solo prepara una petición si cambia alguna oferta, y avisa si una con el 3 % TAE o más caduca en los próximos 35 días. Sin novedades, no avisa ni cambia nada.
 1. Partir de la última versión de `main`. Abrir la web oficial de **todos** los bancos de `ofertas.json`, también los que no se muestran, y mirar todos sus depósitos y cuentas, no solo los ya apuntados. Buscar también bancos nuevos con buenas ofertas y proponerlos sin añadirlos.
 2. Actualizar cada oferta: TAE, TIN, fecha límite para contratar, condiciones, por qué destaca, pros y contras. Quitar las que ya no existan.
 3. Si una web no deja entrar, no forzar el bloqueo: volver a probar más tarde, buscar otra página o documento PDF oficial del mismo banco y, si no, pedir al usuario una captura. Un buscador limitado a la web del banco sirve solo de pista, porque puede dar cifras antiguas. Si sigue sin confirmarse o la cifra es dudosa, no inventar nada ni usar comparadores: dejar el dato anterior, escribir en `condiciones` de qué fecha es y decírselo al usuario.
